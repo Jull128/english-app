@@ -178,7 +178,7 @@ export const TrainTab = () => {
     const fewWords = pool.length > 0 && pool.length < 4;
 
     return (
-      <section>
+      <section className="w-full">
         <div className="card">
           <div className="scope-row">
             <label className="scope-label" htmlFor="scope-select">
@@ -240,7 +240,7 @@ export const TrainTab = () => {
     const percent = total ? Math.round((correct / total) * 100) : 0;
 
     return (
-      <section>
+      <section className="w-full">
         <div className="card">
           <p className="result-score">{percent}%</p>
           <h2 className="result-title">
@@ -281,7 +281,7 @@ export const TrainTab = () => {
   const answerText = q.word[field];
 
   return (
-    <section>
+    <section className="w-full">
       <div className="card">
         <div className="quiz-top">
           <span>

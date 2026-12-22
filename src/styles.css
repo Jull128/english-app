@@ -1,3 +1,4 @@
+@import "tailwindcss";
 @import url("https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap");
 
 /* ---------- светлая тема ---------- */
@@ -81,7 +82,6 @@ svg {
 
 .app {
   max-width: 1120px;
-  margin: 0 auto;
   padding: 16px 14px calc(108px + env(safe-area-inset-bottom));
   display: flex;
   justify-content: center;
@@ -895,7 +895,7 @@ summary:focus-visible,
 @media (min-width: 960px) {
   .app {
     max-width: calc(1120px + var(--sidebar));
-    margin: 0;
+    margin: auto;
     padding: 32px 36px 60px calc(var(--sidebar) + 36px);
   }
   .app-header {

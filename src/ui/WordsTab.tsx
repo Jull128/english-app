@@ -232,7 +232,7 @@ export const WordsTab = () => {
       : "В этой папке пока нет слов.";
 
   return (
-    <section>
+    <section className="w-full">
       <datalist id="folder-list">
         {names.map((f) => (
           <option key={f} value={f} />

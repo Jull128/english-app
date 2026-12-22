@@ -154,7 +154,7 @@ export const FoldersTab = () => {
   };
 
   return (
-    <section>
+    <section className="w-full">
       <div className="card">
         <div className="list-header">
           <span>Новая папка</span>
