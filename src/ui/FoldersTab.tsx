@@ -189,10 +189,10 @@ export const FoldersTab = () => {
 
       <div className="card">
         <div className="list-header">
-          <span className="list-title">
-            <Heart className="list-icon" width={16} height={16} />
-            Папки ({names.length})
-          </span>
+          <div className="list-title">
+            <Heart className="list-icon" width={24} height={24} />
+            <span>Папки ({names.length})</span>
+          </div>
         </div>
 
         <ul className="folders">

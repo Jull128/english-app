@@ -83,6 +83,9 @@ svg {
   max-width: 1120px;
   margin: 0 auto;
   padding: 16px 14px calc(108px + env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  margin: auto;
 }
 
 /* ---------- шапка: мобильный вид ---------- */
@@ -344,7 +347,7 @@ select {
 }
 .list-title {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 9px;
 }
 .list-icon {
