@@ -15,17 +15,37 @@ import { Sparkle } from "../assets";
 
 type Mode = "en-ru" | "ru-en" | "spell";
 
-const MODES: Array<{ id: Mode; label: string }> = [
-  { id: "en-ru", label: "Слово → перевод" },
-  { id: "ru-en", label: "Перевод → слово" },
-  { id: "spell", label: "Проверка написания" },
-];
-
 const QUESTION_LABEL: Record<Mode, string> = {
   "en-ru": "Переведите на русский",
   "ru-en": "Выберите английское слово",
   spell: "Напишите по-английски",
 };
+
+const MODES: Array<{
+  id: Mode;
+  label: string;
+  sample: string;
+  description: string;
+}> = [
+  {
+    id: "en-ru",
+    label: "Слово → перевод",
+    sample: "cat → кот",
+    description: "Выберите русский перевод",
+  },
+  {
+    id: "ru-en",
+    label: "Перевод → слово",
+    sample: "кот → cat",
+    description: "Найдите английское слово",
+  },
+  {
+    id: "spell",
+    label: "Проверка написания",
+    sample: "c _ t",
+    description: "Напишите слово по памяти",
+  },
+];
 
 type Question = { word: Word; options: string[] };
 type Session = { mode: Mode; scope: string; questions: Question[] };
@@ -191,7 +211,11 @@ export const TrainTab = () => {
                 disabled={empty}
                 onClick={() => start(m.id, scope)}
               >
-                {m.label}
+                <span className="mode-sample" aria-hidden="true">
+                  {m.sample}
+                </span>
+                <span className="mode-title">{m.label}</span>
+                <span className="mode-description">{m.description}</span>
               </button>
             ))}
           </div>
@@ -218,11 +242,12 @@ export const TrainTab = () => {
     return (
       <section>
         <div className="card">
+          <p className="result-score">{percent}%</p>
           <h2 className="result-title">
             {correct === total ? "Отлично!" : "Тренировка завершена"}
           </h2>
           <p className="result-text">
-            Правильно {correct} из {total} ({percent}%)
+            Правильно {correct} из {total}
           </p>
 
           <div className="result-actions">
@@ -270,6 +295,18 @@ export const TrainTab = () => {
           <button className="btn ghost small" type="button" onClick={quit}>
             Выйти
           </button>
+        </div>
+
+        <div className="progress" aria-hidden="true">
+          <div
+            className="progress-fill"
+            style={{
+              width:
+                ((index + (answered ? 1 : 0)) / session.questions.length) *
+                  100 +
+                "%",
+            }}
+          />
         </div>
 
         <p className="question-label">{QUESTION_LABEL[session.mode]}</p>

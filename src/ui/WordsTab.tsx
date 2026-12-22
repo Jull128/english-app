@@ -263,55 +263,64 @@ export const WordsTab = () => {
         </button>
       </form>
 
-      <div className="card">
-        <div className="list-header">
-          <span>Загрузка списка из файла</span>
-        </div>
-
-        <div className="form-row">
-          <label className="btn ghost small">
-            Выбрать файл (.txt, .rtf)
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".txt,.rtf,.text,text/plain,application/rtf,text/rtf"
-              hidden
-              onChange={(e) => void onPickFile(e)}
-            />
-          </label>
-
-          <select
-            value={delim}
-            onChange={(e) => setDelim(e.target.value)}
-            aria-label="Разделитель"
-          >
-            {DELIMITERS.map((d) => (
-              <option key={d.value} value={d.value}>
-                {d.label}
-              </option>
-            ))}
-          </select>
-
-          <input
-            list="folder-list"
-            value={importFolder}
-            onChange={(e) => setImportFolder(e.target.value)}
-            placeholder="Папка для загружаемых слов"
-          />
-        </div>
-
-        <p className="hint">
-          Одна строка — одна пара: <code>apple — яблоко</code>,{" "}
-          <code>apple;яблоко</code>, <code>apple=яблоко</code> или{" "}
-          <code>apple&nbsp;&nbsp;&nbsp;яблоко</code> (табуляция). Ведущая
-          нумерация (<code>1.</code>, <code>2)</code>) отбрасывается, пустые
-          строки и строки без разделителя пропускаются, дубликаты не
-          добавляются. Поддерживаются <code>.txt</code> (UTF-8 или Windows-1251)
-          и <code>.rtf</code>.
+      {status && (
+        <p className={"status-message " + status.kind} role="status">
+          {status.text}
         </p>
+      )}
 
-        {status && <p className={"hint " + status.kind}>{status.text}</p>}
-      </div>
+      <details className="card import-card">
+        <summary>
+          <span>
+            <span className="import-title">Загрузить список из файла</span>
+            <span className="import-subtitle">
+              Добавьте сразу много слов из .txt или .rtf
+            </span>
+          </span>
+        </summary>
+
+        <div className="import-body">
+          <div className="form-row">
+            <label className="btn ghost">
+              Выбрать файл
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".txt,.rtf,.text,text/plain,application/rtf,text/rtf"
+                hidden
+                onChange={(e) => void onPickFile(e)}
+              />
+            </label>
+
+            <select
+              value={delim}
+              onChange={(e) => setDelim(e.target.value)}
+              aria-label="Разделитель"
+            >
+              {DELIMITERS.map((d) => (
+                <option key={d.value} value={d.value}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+
+            <input
+              list="folder-list"
+              value={importFolder}
+              onChange={(e) => setImportFolder(e.target.value)}
+              placeholder="Папка для загружаемых слов"
+            />
+          </div>
+
+          <p className="hint">
+            Одна строка — одна пара: <code>apple — яблоко</code>,{" "}
+            <code>apple;яблоко</code>, <code>apple=яблоко</code> или через
+            табуляцию. Нумерация в начале строки отбрасывается, пустые строки и
+            строки без разделителя пропускаются, дубликаты не добавляются.
+            Кодировка .txt: UTF-8 или Windows-1251.
+          </p>
+        </div>
+      </details>
 
       <div className="card">
         <div className="list-header">
