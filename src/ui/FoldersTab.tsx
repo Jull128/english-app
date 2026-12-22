@@ -1,7 +1,8 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useStore } from "../store";
 import { cleanFolder, folderCounts, folderNames } from "../lib/words";
-import { Cross, Heart, Pencil, Sparkle } from "../assets";
+import type { Word } from "../lib/words";
+import { CatFace, Cross, Heart, Pencil, Sparkle } from "../assets";
 
 type Status = { kind: "ok" | "bad"; text: string } | null;
 
@@ -13,6 +14,8 @@ export const FoldersTab = () => {
     renameFolder,
     deleteFolder,
     assignToFolder,
+    updateWord,
+    deleteWord,
   } = useStore();
 
   const [newName, setNewName] = useState("");
@@ -23,6 +26,9 @@ export const FoldersTab = () => {
     () => new Set(),
   );
   const [search, setSearch] = useState("");
+
+  const [openFolder, setOpenFolder] = useState<string | null>(null);
+  const [openSearch, setOpenSearch] = useState("");
 
   const names = useMemo(() => folderNames(folders, words), [folders, words]);
   const counts = useMemo(() => folderCounts(words), [words]);
@@ -45,6 +51,23 @@ export const FoldersTab = () => {
   const someChecked =
     visibleChecked > 0 && visibleChecked < assignVisible.length;
 
+  /* папка, открытая для просмотра; null — если её удалили или переименовали */
+  const opened = openFolder && names.includes(openFolder) ? openFolder : null;
+
+  const openedWords = useMemo(
+    () => (opened ? words.filter((w) => w.folder === opened) : []),
+    [words, opened],
+  );
+
+  const openedVisible = useMemo(() => {
+    const q = openSearch.trim().toLowerCase();
+    if (!q) return openedWords;
+    return openedWords.filter(
+      (w) => w.en.toLowerCase().includes(q) || w.ru.toLowerCase().includes(q),
+    );
+  }, [openedWords, openSearch]);
+
+  /* ---------- создание папки ---------- */
   const onCreate = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const name = cleanFolder(newName);
@@ -60,6 +83,7 @@ export const FoldersTab = () => {
     setStatus({ kind: "ok", text: "Папка «" + name + "» создана." });
   };
 
+  /* ---------- переименование ---------- */
   const onRename = (name: string) => {
     const raw = prompt("Новое название папки:", name);
     if (raw === null) return;
@@ -74,12 +98,14 @@ export const FoldersTab = () => {
 
     renameFolder(name, next);
     if (assignFolder === name) setAssignFolder(next);
+    if (openFolder === name) setOpenFolder(next);
     setStatus({
       kind: "ok",
       text: "Папка «" + name + "» переименована в «" + next + "».",
     });
   };
 
+  /* ---------- удаление папки ---------- */
   const onDelete = (name: string) => {
     const count = counts.get(name) ?? 0;
     if (
@@ -95,9 +121,11 @@ export const FoldersTab = () => {
 
     deleteFolder(name);
     if (assignFolder === name) closeAssign();
+    if (openFolder === name) closeFolderView();
     setStatus({ kind: "ok", text: "Папка «" + name + "» удалена." });
   };
 
+  /* ---------- назначение слов в папку ---------- */
   const openAssign = (name: string) => {
     setAssignFolder(name);
     setSearch("");
@@ -153,125 +181,307 @@ export const FoldersTab = () => {
     });
   };
 
+  /* ---------- просмотр папки ---------- */
+  const openFolderView = (name: string) => {
+    setOpenFolder(name);
+    setOpenSearch("");
+    closeAssign();
+  };
+
+  const closeFolderView = () => {
+    setOpenFolder(null);
+    setOpenSearch("");
+  };
+
+  const removeFromFolder = (w: Word) => {
+    updateWord(w.id, { folder: "" });
+  };
+
+  const deleteWordFromFolder = (w: Word) => {
+    if (!confirm("Удалить слово «" + w.en + "» полностью?")) return;
+    deleteWord(w.id);
+  };
+
   return (
     <section className="w-full">
-      {/* ---------- новая папка ---------- */}
-      <div className="mb-4 rounded-[22px] border border-line bg-card p-[18px] shadow-card desk:p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-[19px] font-bold tracking-[-0.02em]">
-          <span>Новая папка</span>
-        </div>
+      {opened ? (
+        /* ================= внутри папки ================= */
+        <div className="mb-4 rounded-[22px] border border-line bg-card p-[18px] shadow-card desk:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <button
+              className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px"
+              type="button"
+              onClick={closeFolderView}
+            >
+              ← Все папки
+            </button>
 
-        <form
-          className="flex flex-wrap items-center gap-2.5"
-          onSubmit={onCreate}
-          autoComplete="off"
-        >
+            <div className="flex items-center gap-1">
+              <button
+                className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px"
+                type="button"
+                onClick={() => openAssign(opened)}
+              >
+                Добавить слова
+              </button>
+              <button
+                className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition hover:bg-accent-soft hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                type="button"
+                title="Переименовать"
+                onClick={() => onRename(opened)}
+              >
+                <Pencil width={16} height={16} />
+              </button>
+              <button
+                className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition hover:bg-bad-soft hover:text-bad focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                type="button"
+                title="Удалить папку"
+                onClick={() => onDelete(opened)}
+              >
+                <Cross width={16} height={16} />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="m-0 inline-flex items-start gap-[9px] text-[19px] font-bold tracking-[-0.02em]">
+              <Heart
+                className="mt-0.5 shrink-0 text-accent"
+                width={20}
+                height={20}
+              />
+              {opened}
+            </h2>
+            <span className="rounded-lg bg-accent-soft px-[9px] py-[3px] text-xs font-semibold whitespace-nowrap text-accent">
+              {openedWords.length} сл.
+            </span>
+          </div>
+
           <input
-            className="min-h-[46px] min-w-0 flex-1 basis-[180px] rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft max-[520px]:basis-full"
-            list="folder-list"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Название папки / темы"
+            className="mt-4 mb-3 min-h-[46px] w-full min-w-0 rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft"
+            value={openSearch}
+            onChange={(e) => setOpenSearch(e.target.value)}
+            placeholder="Поиск по словам и переводам"
             autoComplete="off"
           />
-          <button
-            className="inline-flex min-h-[46px] items-center justify-center rounded-[14px] border border-transparent bg-accent px-5 py-2.5 text-[15px] font-semibold text-accent-contrast transition hover:bg-accent-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45 max-[520px]:flex-1 max-[520px]:basis-full"
-            type="submit"
-          >
-            Создать
-          </button>
-        </form>
 
-        <datalist id="folder-list">
-          {names.map((f) => (
-            <option key={f} value={f} />
-          ))}
-        </datalist>
+          {openedVisible.length === 0 ? (
+            <div className="flex flex-col items-center px-4 py-11 text-center">
+              <CatFace
+                className="box-content rounded-[28px] bg-accent-soft p-5 text-accent"
+                width={52}
+                height={52}
+              />
+              <p className="mt-3 max-w-[320px] text-[15px] text-muted">
+                {openedWords.length === 0
+                  ? "В папке пока нет слов. Нажмите «Добавить слова»."
+                  : "Ничего не найдено."}
+              </p>
+            </div>
+          ) : (
+            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,310px),1fr))] gap-2.5 p-0">
+              {openedVisible.map((w) => (
+                <li
+                  key={w.id}
+                  className="flex min-w-0 flex-col items-start gap-2.5 rounded-[16px] border border-line p-3.5 transition hover:border-line-strong hover:bg-panel"
+                >
+                  <div className="flex w-full min-w-0 flex-col">
+                    <span className="text-[17px] leading-snug font-bold tracking-[-0.01em] [overflow-wrap:anywhere]">
+                      {w.en}
+                    </span>
+                    <span className="text-sm text-muted [overflow-wrap:anywhere]">
+                      {w.ru}
+                    </span>
+                  </div>
 
-        <p className="mt-3 text-[13px] text-muted">
-          Папка появится в списке ниже. Назначить в неё слова можно кнопкой
-          «Добавить слова».
-        </p>
+                  <div className="flex w-full items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={
+                          "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-bold tabular-nums " +
+                          (w.ok > 0
+                            ? "bg-ok-soft text-ok"
+                            : "bg-panel text-muted opacity-60")
+                        }
+                        title="Правильных ответов"
+                      >
+                        <span aria-hidden="true">✓</span>
+                        {w.ok}
+                      </span>
 
-        {status && (
-          <p
-            className={
-              "mt-3 text-[13px] " +
-              (status.kind === "ok" ? "text-ok" : "text-bad")
-            }
-          >
-            {status.text}
-          </p>
-        )}
-      </div>
+                      <span
+                        className={
+                          "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-bold tabular-nums " +
+                          (w.fail > 0
+                            ? "bg-bad-soft text-bad"
+                            : "bg-panel text-muted opacity-60")
+                        }
+                        title="Ошибочных ответов"
+                      >
+                        <span aria-hidden="true">✗</span>
+                        {w.fail}
+                      </span>
+                    </div>
 
-      {/* ---------- список папок ---------- */}
-      <div className="mb-4 rounded-[22px] border border-line bg-card p-[18px] shadow-card desk:p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-[19px] font-bold tracking-[-0.02em]">
-          <div className="inline-flex items-start gap-[9px]">
-            <Heart className="shrink-0 text-accent" width={24} height={24} />
-            <span>Папки ({names.length})</span>
-          </div>
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <button
+                        className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px"
+                        type="button"
+                        title="Убрать слово из папки (само слово останется)"
+                        onClick={() => removeFromFolder(w)}
+                      >
+                        Убрать
+                      </button>
+                      <button
+                        className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition hover:bg-bad-soft hover:text-bad focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        type="button"
+                        title="Удалить слово"
+                        onClick={() => deleteWordFromFolder(w)}
+                      >
+                        <Cross width={16} height={16} />
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
+      ) : (
+        /* ================= список папок ================= */
+        <>
+          <div className="mb-4 rounded-[22px] border border-line bg-card p-[18px] shadow-card desk:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-[19px] font-bold tracking-[-0.02em]">
+              <span>Новая папка</span>
+            </div>
 
-        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-3 p-0">
-          {names.map((name) => (
-            <li
-              key={name}
-              className="flex min-h-[132px] flex-wrap content-between items-start gap-x-2.5 gap-y-6 rounded-[18px] border border-line bg-panel p-[18px] transition hover:border-line-strong"
+            <form
+              className="flex flex-wrap items-center gap-2.5"
+              onSubmit={onCreate}
+              autoComplete="off"
             >
-              <div className="min-w-0 flex-1 text-lg leading-[1.3] font-bold [overflow-wrap:anywhere]">
-                {name}
-              </div>
+              <input
+                className="min-h-[46px] min-w-0 flex-1 basis-[180px] rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft max-[520px]:basis-full"
+                list="folder-list"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="Название папки / темы"
+                autoComplete="off"
+              />
+              <button
+                className="inline-flex min-h-[46px] flex-none cursor-pointer items-center justify-center rounded-[14px] border border-transparent bg-accent px-5 py-2.5 text-[15px] font-semibold text-accent-contrast transition hover:bg-accent-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45 max-[520px]:flex-1 max-[520px]:basis-full"
+                type="submit"
+              >
+                Создать
+              </button>
+            </form>
 
-              <span className="rounded-lg bg-accent-soft px-[9px] py-[3px] text-xs font-semibold whitespace-nowrap text-accent">
-                {(counts.get(name) ?? 0) + " сл."}
-              </span>
+            <datalist id="folder-list">
+              {names.map((f) => (
+                <option key={f} value={f} />
+              ))}
+            </datalist>
 
-              <div className="flex w-full items-center gap-1">
-                <button
-                  className="mr-auto inline-flex min-h-[38px] items-center justify-center rounded-xl border border-line bg-card px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
-                  type="button"
-                  onClick={() => openAssign(name)}
-                >
-                  Добавить слова
-                </button>
-                <button
-                  className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition hover:bg-accent-soft hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                  type="button"
-                  title="Переименовать"
-                  onClick={() => onRename(name)}
-                >
-                  <Pencil width={16} height={16} />
-                </button>
-                <button
-                  className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition hover:bg-bad-soft hover:text-bad focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                  type="button"
-                  title="Удалить папку"
-                  onClick={() => onDelete(name)}
-                >
-                  <Cross width={16} height={16} />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-
-        {names.length === 0 && (
-          <div className="flex flex-col items-center px-4 py-11 text-center">
-            <Sparkle
-              className="box-content rounded-[28px] bg-accent-soft p-5 text-accent"
-              width={52}
-              height={52}
-            />
-            <p className="mt-3 max-w-[320px] text-[15px] text-muted">
-              Папок пока нет. Создайте первую в форме выше.
+            <p className="mt-3 text-[13px] text-muted">
+              Папка появится в списке ниже. Назначить в неё слова можно кнопкой
+              «Добавить слова».
             </p>
-          </div>
-        )}
-      </div>
 
-      {/* ---------- назначение слов в папку ---------- */}
+            {status && (
+              <p
+                className={
+                  "mt-3 text-[13px] " +
+                  (status.kind === "ok" ? "text-ok" : "text-bad")
+                }
+              >
+                {status.text}
+              </p>
+            )}
+          </div>
+
+          <div className="mb-4 rounded-[22px] border border-line bg-card p-[18px] shadow-card desk:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-[19px] font-bold tracking-[-0.02em]">
+              <div className="inline-flex items-start gap-[9px]">
+                <Heart
+                  className="shrink-0 text-accent"
+                  width={24}
+                  height={24}
+                />
+                <span>Папки ({names.length})</span>
+              </div>
+            </div>
+
+            {names.length > 0 && (
+              <p className="-mt-2 mb-4 text-[13px] text-muted">
+                Нажмите на название папки, чтобы посмотреть её слова.
+              </p>
+            )}
+
+            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-3 p-0">
+              {names.map((name) => (
+                <li
+                  key={name}
+                  className="flex min-h-[132px] flex-wrap content-between items-start gap-x-2.5 gap-y-6 rounded-[18px] border border-line bg-panel p-[18px] transition hover:border-line-strong"
+                >
+                  <button
+                    className="min-w-0 flex-1 cursor-pointer text-left text-lg leading-[1.3] font-bold [overflow-wrap:anywhere] hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    type="button"
+                    title="Открыть папку"
+                    onClick={() => openFolderView(name)}
+                  >
+                    {name}
+                  </button>
+
+                  <span className="rounded-lg bg-accent-soft px-[9px] py-[3px] text-xs font-semibold whitespace-nowrap text-accent">
+                    {(counts.get(name) ?? 0) + " сл."}
+                  </span>
+
+                  <div className="flex w-full items-center gap-1">
+                    <button
+                      className="mr-auto inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-line bg-card px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px"
+                      type="button"
+                      onClick={() => openAssign(name)}
+                    >
+                      Добавить слова
+                    </button>
+                    <button
+                      className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition hover:bg-accent-soft hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      type="button"
+                      title="Переименовать"
+                      onClick={() => onRename(name)}
+                    >
+                      <Pencil width={16} height={16} />
+                    </button>
+                    <button
+                      className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition hover:bg-bad-soft hover:text-bad focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      type="button"
+                      title="Удалить папку"
+                      onClick={() => onDelete(name)}
+                    >
+                      <Cross width={16} height={16} />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {names.length === 0 && (
+              <div className="flex flex-col items-center px-4 py-11 text-center">
+                <Sparkle
+                  className="box-content rounded-[28px] bg-accent-soft p-5 text-accent"
+                  width={52}
+                  height={52}
+                />
+                <p className="mt-3 max-w-[320px] text-[15px] text-muted">
+                  Папок пока нет. Создайте первую в форме выше.
+                </p>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* ================= назначение слов в папку ================= */}
       {assignFolder && (
         <div className="mb-4 rounded-[22px] border border-line bg-card p-[18px] shadow-card desk:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-[19px] font-bold tracking-[-0.02em]">
@@ -284,7 +494,7 @@ export const FoldersTab = () => {
               <span>Папка «{assignFolder}»</span>
             </span>
             <button
-              className="inline-flex min-h-[38px] items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
+              className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
               type="button"
               onClick={closeAssign}
             >
@@ -316,7 +526,7 @@ export const FoldersTab = () => {
               <span>Выбрать все</span>
             </label>
             <button
-              className="inline-flex min-h-[38px] items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
+              className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
               type="button"
               disabled={assignChecked.size === 0}
               onClick={() => setAssignChecked(new Set())}
@@ -369,7 +579,7 @@ export const FoldersTab = () => {
 
           <div className="mt-4 flex flex-wrap gap-2.5">
             <button
-              className="inline-flex min-h-[46px] items-center justify-center rounded-[14px] border border-transparent bg-accent px-5 py-2.5 text-[15px] font-semibold text-accent-contrast transition hover:bg-accent-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
+              className="inline-flex min-h-[46px] cursor-pointer items-center justify-center rounded-[14px] border border-transparent bg-accent px-5 py-2.5 text-[15px] font-semibold text-accent-contrast transition hover:bg-accent-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
               type="button"
               onClick={onSaveAssign}
             >
