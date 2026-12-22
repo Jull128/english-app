@@ -155,20 +155,29 @@ export const FoldersTab = () => {
 
   return (
     <section className="w-full">
-      <div className="card">
-        <div className="list-header">
+      {/* ---------- новая папка ---------- */}
+      <div className="mb-4 rounded-[22px] border border-line bg-card p-[18px] shadow-card desk:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-[19px] font-bold tracking-[-0.02em]">
           <span>Новая папка</span>
         </div>
 
-        <form className="form-row" onSubmit={onCreate} autoComplete="off">
+        <form
+          className="flex flex-wrap items-center gap-2.5"
+          onSubmit={onCreate}
+          autoComplete="off"
+        >
           <input
+            className="min-h-[46px] min-w-0 flex-1 basis-[180px] rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft max-[520px]:basis-full"
             list="folder-list"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Название папки / темы"
             autoComplete="off"
           />
-          <button className="btn primary" type="submit">
+          <button
+            className="inline-flex min-h-[46px] items-center justify-center rounded-[14px] border border-transparent bg-accent px-5 py-2.5 text-[15px] font-semibold text-accent-contrast transition hover:bg-accent-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45 max-[520px]:flex-1 max-[520px]:basis-full"
+            type="submit"
+          >
             Создать
           </button>
         </form>
@@ -179,39 +188,56 @@ export const FoldersTab = () => {
           ))}
         </datalist>
 
-        <p className="hint">
+        <p className="mt-3 text-[13px] text-muted">
           Папка появится в списке ниже. Назначить в неё слова можно кнопкой
           «Добавить слова».
         </p>
 
-        {status && <p className={"hint " + status.kind}>{status.text}</p>}
+        {status && (
+          <p
+            className={
+              "mt-3 text-[13px] " +
+              (status.kind === "ok" ? "text-ok" : "text-bad")
+            }
+          >
+            {status.text}
+          </p>
+        )}
       </div>
 
-      <div className="card">
-        <div className="list-header">
-          <div className="list-title">
-            <Heart className="list-icon" width={24} height={24} />
+      {/* ---------- список папок ---------- */}
+      <div className="mb-4 rounded-[22px] border border-line bg-card p-[18px] shadow-card desk:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-[19px] font-bold tracking-[-0.02em]">
+          <div className="inline-flex items-start gap-[9px]">
+            <Heart className="shrink-0 text-accent" width={24} height={24} />
             <span>Папки ({names.length})</span>
           </div>
         </div>
 
-        <ul className="folders">
+        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-3 p-0">
           {names.map((name) => (
-            <li key={name} className="folder-item">
-              <div className="folder-name">{name}</div>
-              <span className="folder-count">
+            <li
+              key={name}
+              className="flex min-h-[132px] flex-wrap content-between items-start gap-x-2.5 gap-y-6 rounded-[18px] border border-line bg-panel p-[18px] transition hover:border-line-strong"
+            >
+              <div className="min-w-0 flex-1 text-lg leading-[1.3] font-bold [overflow-wrap:anywhere]">
+                {name}
+              </div>
+
+              <span className="rounded-lg bg-accent-soft px-[9px] py-[3px] text-xs font-semibold whitespace-nowrap text-accent">
                 {(counts.get(name) ?? 0) + " сл."}
               </span>
-              <div className="folder-actions">
+
+              <div className="flex w-full items-center gap-1">
                 <button
-                  className="btn ghost small"
+                  className="mr-auto inline-flex min-h-[38px] items-center justify-center rounded-xl border border-line bg-card px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
                   type="button"
                   onClick={() => openAssign(name)}
                 >
                   Добавить слова
                 </button>
                 <button
-                  className="icon-btn"
+                  className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition hover:bg-accent-soft hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   type="button"
                   title="Переименовать"
                   onClick={() => onRename(name)}
@@ -219,7 +245,7 @@ export const FoldersTab = () => {
                   <Pencil width={16} height={16} />
                 </button>
                 <button
-                  className="icon-btn danger"
+                  className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition hover:bg-bad-soft hover:text-bad focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   type="button"
                   title="Удалить папку"
                   onClick={() => onDelete(name)}
@@ -232,24 +258,33 @@ export const FoldersTab = () => {
         </ul>
 
         {names.length === 0 && (
-          <div className="empty">
-            <Sparkle className="empty-cat" width={52} height={52} />
-            <p className="hint">
+          <div className="flex flex-col items-center px-4 py-11 text-center">
+            <Sparkle
+              className="box-content rounded-[28px] bg-accent-soft p-5 text-accent"
+              width={52}
+              height={52}
+            />
+            <p className="mt-3 max-w-[320px] text-[15px] text-muted">
               Папок пока нет. Создайте первую в форме выше.
             </p>
           </div>
         )}
       </div>
 
+      {/* ---------- назначение слов в папку ---------- */}
       {assignFolder && (
-        <div className="card">
-          <div className="list-header">
-            <span className="list-title">
-              <Sparkle className="list-icon" width={16} height={16} />
-              Папка «{assignFolder}»
+        <div className="mb-4 rounded-[22px] border border-line bg-card p-[18px] shadow-card desk:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-[19px] font-bold tracking-[-0.02em]">
+            <span className="inline-flex items-start gap-[9px]">
+              <Sparkle
+                className="shrink-0 text-accent"
+                width={16}
+                height={16}
+              />
+              <span>Папка «{assignFolder}»</span>
             </span>
             <button
-              className="btn ghost small"
+              className="inline-flex min-h-[38px] items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
               type="button"
               onClick={closeAssign}
             >
@@ -259,16 +294,18 @@ export const FoldersTab = () => {
 
           <input
             id="assign-search"
+            className="mb-3 min-h-[46px] w-full min-w-0 rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Поиск по словам и переводам"
             autoComplete="off"
           />
 
-          <div className="bulk-bar">
-            <label className="check-all">
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[16px] bg-panel py-2.5 pr-2.5 pl-3.5">
+            <label className="mr-auto inline-flex min-h-9 cursor-pointer items-center gap-2.5 text-sm font-semibold select-none">
               <input
                 type="checkbox"
+                className="size-[18px] shrink-0 cursor-pointer accent-accent"
                 checked={allChecked}
                 ref={(el) => {
                   if (el) el.indeterminate = someChecked;
@@ -279,7 +316,7 @@ export const FoldersTab = () => {
               <span>Выбрать все</span>
             </label>
             <button
-              className="btn ghost small"
+              className="inline-flex min-h-[38px] items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
               type="button"
               disabled={assignChecked.size === 0}
               onClick={() => setAssignChecked(new Set())}
@@ -288,9 +325,9 @@ export const FoldersTab = () => {
             </button>
           </div>
 
-          <ul className="words assign-list">
+          <ul className="m-0 grid max-h-[430px] list-none grid-cols-[repeat(auto-fill,minmax(min(100%,310px),1fr))] gap-2.5 overflow-y-auto p-0">
             {assignVisible.length === 0 && (
-              <li className="hint">
+              <li className="col-span-full mt-3 text-[13px] text-muted">
                 {words.length === 0
                   ? "Слов пока нет — добавьте их во вкладке «Слова»."
                   : "Ничего не найдено."}
@@ -298,21 +335,28 @@ export const FoldersTab = () => {
             )}
 
             {assignVisible.map((w) => (
-              <li key={w.id} className="word-item">
+              <li
+                key={w.id}
+                className="flex min-w-0 items-center gap-3 rounded-[16px] border border-line p-3.5 transition hover:border-line-strong hover:bg-panel has-[:checked]:border-accent has-[:checked]:bg-accent-soft"
+              >
                 <input
                   type="checkbox"
-                  className="word-check"
+                  className="size-[18px] shrink-0 cursor-pointer accent-accent"
                   checked={assignChecked.has(w.id)}
                   onChange={() => toggleAssignOne(w.id)}
                   aria-label={"Добавить слово " + w.en + " в папку"}
                 />
 
-                <div className="word-pair">
-                  <span className="w-en">{w.en}</span>
-                  <span className="w-ru">{w.ru}</span>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-[17px] font-bold tracking-[-0.01em] [overflow-wrap:anywhere]">
+                    {w.en}
+                  </span>
+                  <span className="text-sm text-muted [overflow-wrap:anywhere]">
+                    {w.ru}
+                  </span>
                   {w.folder && w.folder !== assignFolder && (
                     <span
-                      className="w-folder"
+                      className="mt-[7px] max-w-full self-start overflow-hidden rounded-lg bg-accent-soft px-[9px] py-[3px] text-xs font-semibold text-accent text-ellipsis whitespace-nowrap"
                       title={"Сейчас в папке: " + w.folder}
                     >
                       {w.folder}
@@ -323,9 +367,9 @@ export const FoldersTab = () => {
             ))}
           </ul>
 
-          <div className="assign-actions">
+          <div className="mt-4 flex flex-wrap gap-2.5">
             <button
-              className="btn primary"
+              className="inline-flex min-h-[46px] items-center justify-center rounded-[14px] border border-transparent bg-accent px-5 py-2.5 text-[15px] font-semibold text-accent-contrast transition hover:bg-accent-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
               type="button"
               onClick={onSaveAssign}
             >
@@ -336,7 +380,7 @@ export const FoldersTab = () => {
             </button>
           </div>
 
-          <p className="hint">
+          <p className="mt-3 text-[13px] text-muted">
             Отмеченные слова попадут в папку, снятые — будут из неё убраны. У
             слова может быть только одна папка.
           </p>
