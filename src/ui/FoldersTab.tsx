@@ -283,7 +283,7 @@ export const FoldersTab = () => {
               {openedVisible.map((w) => (
                 <li
                   key={w.id}
-                  className="flex min-w-0 flex-col items-start gap-2.5 rounded-[16px] border border-line p-3.5 transition hover:border-line-strong hover:bg-panel"
+                  className="flex min-w-0 flex-col items-start justify-between gap-2.5 rounded-[16px] border border-line p-3.5 transition hover:border-line-strong hover:bg-panel"
                 >
                   <div className="flex w-full min-w-0 flex-col">
                     <span className="text-[17px] leading-snug font-bold tracking-[-0.01em] [overflow-wrap:anywhere]">
