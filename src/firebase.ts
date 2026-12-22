@@ -2,9 +2,7 @@ import { initializeApp, type FirebaseApp } from "firebase/app";
 import {
   getAuth,
   GoogleAuthProvider,
-  linkWithPopup,
   onAuthStateChanged,
-  signInAnonymously,
   signInWithPopup,
   signOut,
   type Auth,
@@ -18,13 +16,14 @@ import {
   type Firestore,
 } from "firebase/firestore";
 
+/* Vite подставляет VITE_* при сборке.
+   На GitHub Pages они приходят из Repository Secrets (см. .github/workflows/deploy.yml). */
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  databaseURL: import.meta.env.VITE_FIREBASE_DATABASE_URL,
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
@@ -55,42 +54,19 @@ function init(): Ctx | null {
   return ctx;
 }
 
+/* Только отслеживание состояния входа — анонимного пользователя не создаём. */
 export function watchAuth(cb: (u: User | null) => void): () => void {
   const c = init();
   if (!c) return () => {};
   return onAuthStateChanged(c.auth, cb);
 }
 
-export async function ensureAnonymous(): Promise<User | null> {
-  const c = init();
-  if (!c) return null;
-  if (c.auth.currentUser) return c.auth.currentUser;
-  const cred = await signInAnonymously(c.auth);
-  return cred.user;
-}
-
-/* Привязываем анонимный аккаунт к Google, чтобы слова не потерялись.
-   Если этот Google уже привязан к другому пользователю — просто входим в него. */
 export async function signInWithGoogle(): Promise<User | null> {
   const c = init();
   if (!c) return null;
 
   const provider = new GoogleAuthProvider();
-  const current = c.auth.currentUser;
-
-  if (current && current.isAnonymous) {
-    try {
-      const cred = await linkWithPopup(current, provider);
-      return cred.user;
-    } catch (e) {
-      const code = (e as { code?: string } | null)?.code;
-      if (code === "auth/credential-already-in-use") {
-        const cred = await signInWithPopup(c.auth, provider);
-        return cred.user;
-      }
-      throw e;
-    }
-  }
+  provider.setCustomParameters({ prompt: "select_account" });
 
   const cred = await signInWithPopup(c.auth, provider);
   return cred.user;

@@ -11,16 +11,16 @@ const TABS: Array<{ id: TabId; label: string }> = [
 ];
 
 const CLOUD_TEXT: Record<CloudState, string> = {
-  local: "Локально",
-  connecting: "Подключение…",
+  disabled: "Локально",
+  signedOut: "Вход не выполнен",
   syncing: "Загрузка…",
   ready: "Облако",
   error: "Облако недоступно",
 };
 
 const CLOUD_CLASS: Record<CloudState, string> = {
-  local: "",
-  connecting: "pending",
+  disabled: "",
+  signedOut: "",
   syncing: "pending",
   ready: "ok",
   error: "bad",
@@ -38,6 +38,10 @@ export const Header = ({ tab, onTab }: Props) => {
   const themeLabel =
     theme === "dark" ? "Включить светлую тему" : "Включить тёмную тему";
 
+  const canSignIn = cloudState === "signedOut" || cloudState === "error";
+  const signedIn =
+    Boolean(user) && (cloudState === "ready" || cloudState === "syncing");
+
   return (
     <header>
       <div className="header-top">
@@ -51,17 +55,17 @@ export const Header = ({ tab, onTab }: Props) => {
             {CLOUD_TEXT[cloudState]}
           </span>
 
-          {cloudState !== "local" && user && user.anon && (
+          {canSignIn && (
             <button
-              className="btn ghost small"
+              className="btn primary small"
               type="button"
               onClick={() => void signIn()}
             >
-              Войти
+              Войти через Google
             </button>
           )}
 
-          {cloudState !== "local" && user && !user.anon && (
+          {signedIn && (
             <button
               className="btn ghost small"
               type="button"

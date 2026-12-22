@@ -23,7 +23,6 @@ import {
 import type { Word } from "./lib/words";
 import {
   cloudConfigured,
-  ensureAnonymous,
   loadCloud,
   saveCloud,
   signInWithGoogle,
@@ -31,8 +30,14 @@ import {
   watchAuth,
 } from "./firebase";
 
-export type CloudState = "local" | "connecting" | "syncing" | "ready" | "error";
-export type CloudUser = { uid: string; email: string; anon: boolean };
+export type CloudState =
+  | "disabled" // нет конфига Firebase — только localStorage
+  | "signedOut" // конфиг есть, вход не выполнен
+  | "syncing" // читаем документ из Firestore
+  | "ready" // вошли и синхронизированы
+  | "error";
+
+export type CloudUser = { uid: string; email: string; name: string };
 
 export type AddPairsResult = { added: number; dupes: number };
 export type AssignResult = { added: number; removed: number };
@@ -82,7 +87,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [folders, setFolders] = useState<string[]>(loadFolders);
 
   const [cloudState, setCloudState] = useState<CloudState>(
-    cloudConfigured() ? "connecting" : "local",
+    cloudConfigured() ? "signedOut" : "disabled",
   );
   const [user, setUser] = useState<CloudUser | null>(null);
 
@@ -90,12 +95,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const readyRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  /* актуальные значения для асинхронного чтения из облака */
+  const wordsRef = useRef<Word[]>(words);
+  const foldersRef = useRef<string[]>(folders);
+  useEffect(() => {
+    wordsRef.current = words;
+  }, [words]);
+  useEffect(() => {
+    foldersRef.current = folders;
+  }, [folders]);
+
   /* ---------- localStorage при каждом изменении ---------- */
   useEffect(() => {
     saveLocal(words, folders);
   }, [words, folders]);
 
-  /* ---------- отложенная выгрузка в Firestore ---------- */
+  /* ---------- отложенная выгрузка в Firestore (только когда вошли) ---------- */
   useEffect(() => {
     if (!readyRef.current) return;
     const uid = uidRef.current;
@@ -115,10 +130,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, [words, folders]);
 
-  /* ---------- авторизация и первичная загрузка ---------- */
+  /* ---------- состояние входа ---------- */
   useEffect(() => {
     if (!cloudConfigured()) {
-      setCloudState("local");
+      setCloudState("disabled");
       return;
     }
 
@@ -127,45 +142,62 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const unsub = watchAuth((u) => {
       if (cancelled) return;
 
+      /* не вошли — работаем локально, ничего не создаём */
       if (!u) {
-        ensureAnonymous().catch(() => {
-          if (!cancelled) setCloudState("error");
-        });
+        uidRef.current = null;
+        readyRef.current = false;
+        setUser(null);
+        setCloudState("signedOut");
         return;
       }
 
       uidRef.current = u.uid;
-      setUser({
-        uid: u.uid,
-        email: u.email ?? "",
-        anon: Boolean(u.isAnonymous),
-      });
+      readyRef.current = false;
+      setUser({ uid: u.uid, email: u.email ?? "", name: u.displayName ?? "" });
       setCloudState("syncing");
 
       loadCloud(u.uid)
-        .then((remote) => {
+        .then(async (remote) => {
           if (cancelled) return;
 
-          if (remote && Array.isArray(remote.words) && remote.words.length) {
-            setWords((prev) => mergeWords(prev, remote.words as unknown[]));
-          }
+          const remoteWords =
+            remote && Array.isArray(remote.words)
+              ? (remote.words as unknown[])
+              : [];
+          const remoteFolders =
+            remote && Array.isArray(remote.folders)
+              ? (remote.folders as unknown[]).filter(
+                  (f): f is string => typeof f === "string",
+                )
+              : [];
 
-          if (remote && Array.isArray(remote.folders)) {
-            const names = (remote.folders as unknown[]).filter(
-              (f): f is string => typeof f === "string",
-            );
-            if (names.length)
-              setFolders((prev) => uniqFolders([...prev, ...names]));
+          /* объединяем локальное с облачным: ключ en+ru+folder, статистика по максимуму */
+          const mergedWords = mergeWords(wordsRef.current, remoteWords);
+          const mergedFolders = uniqFolders([
+            ...foldersRef.current,
+            ...remoteFolders,
+          ]);
+
+          setWords(mergedWords);
+          setFolders(mergedFolders);
+
+          readyRef.current = true;
+          if (cancelled) return;
+          setCloudState("ready");
+
+          /* то, что было набрано до входа, сразу поднимаем в облако */
+          try {
+            await saveCloud(u.uid, {
+              words: mergedWords,
+              folders: mergedFolders,
+            });
+          } catch {
+            if (!cancelled) setCloudState("error");
           }
         })
         .catch(() => {
+          readyRef.current = false;
           if (!cancelled) setCloudState("error");
-        })
-        .finally(() => {
-          readyRef.current = true;
-          if (!cancelled) {
-            setCloudState((prev) => (prev === "error" ? "error" : "ready"));
-          }
         });
     });
 
@@ -349,6 +381,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       await signInWithGoogle();
     } catch (e) {
+      const code = (e as { code?: string } | null)?.code ?? "";
+      if (
+        code === "auth/popup-closed-by-user" ||
+        code === "auth/cancelled-popup-request"
+      ) {
+        return; /* пользователь сам закрыл окно — это не ошибка */
+      }
       const msg = e instanceof Error ? e.message : "ошибка";
       alert("Не удалось войти: " + msg);
     }
