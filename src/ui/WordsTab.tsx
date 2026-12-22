@@ -492,7 +492,7 @@ export const WordsTab = () => {
             return (
               <li
                 key={w.id}
-                className="flex min-w-0 flex-col items-start gap-2.5 rounded-[16px] border border-line p-3.5 transition hover:border-line-strong hover:bg-panel has-[:checked]:border-accent has-[:checked]:bg-accent-soft"
+                className="flex min-w-0 flex-col items-start justify-between gap-2.5 rounded-[16px] border border-line p-3.5 transition hover:border-line-strong hover:bg-panel has-[:checked]:border-accent has-[:checked]:bg-accent-soft"
               >
                 <div className="flex w-full items-start gap-3">
                   <input
