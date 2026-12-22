@@ -357,10 +357,10 @@ export const WordsTab = () => {
       {/* ---------- список слов ---------- */}
       <div className="mb-4 rounded-[22px] border border-line bg-card p-[18px] shadow-card desk:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-[19px] font-bold tracking-[-0.02em]">
-          <span className="inline-flex items-start gap-[9px]">
-            <Bow className="shrink-0 text-accent" width={16} height={16} />
-            Слова ({words.length})
-          </span>
+          <div className="inline-flex items-center gap-[9px]">
+            <Bow className="shrink-0 text-accent text-2xl" />
+            <span>Слова ({words.length})</span>
+          </div>
           <div className="flex gap-2">
             <button
               className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
