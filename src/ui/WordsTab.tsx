@@ -1,9 +1,17 @@
-import { ChangeEvent, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import { useStore } from "../store";
 import { folderCounts, folderNames, NO_FOLDER } from "../lib/words";
 import type { Word } from "../lib/words";
 import { DELIMITERS, parseListText } from "../lib/importList";
 import { decodeFile } from "../lib/rtf";
+import { Bow, CatFace, Cross, Pencil } from "../assets";
 
 type Status = { kind: "ok" | "bad"; text: string } | null;
 
@@ -210,13 +218,18 @@ export const WordsTab = () => {
     cancelEdit();
   };
 
-  const onRowKey = (e: React.KeyboardEvent<HTMLInputElement>, w: Word) => {
+  const onRowKey = (e: KeyboardEvent<HTMLInputElement>, w: Word) => {
     if (e.key === "Enter") {
       e.preventDefault();
       commitEdit(w);
     }
     if (e.key === "Escape") cancelEdit();
   };
+
+  const emptyText =
+    words.length === 0
+      ? "Пока пусто. Добавьте первое слово в форме выше."
+      : "В этой папке пока нет слов.";
 
   return (
     <section>
@@ -226,7 +239,6 @@ export const WordsTab = () => {
         ))}
       </datalist>
 
-      {/* ---------- добавление ---------- */}
       <form className="card form-row" onSubmit={onAdd} autoComplete="off">
         <input
           value={en}
@@ -251,7 +263,6 @@ export const WordsTab = () => {
         </button>
       </form>
 
-      {/* ---------- загрузка из файла ---------- */}
       <div className="card">
         <div className="list-header">
           <span>Загрузка списка из файла</span>
@@ -302,10 +313,12 @@ export const WordsTab = () => {
         {status && <p className={"hint " + status.kind}>{status.text}</p>}
       </div>
 
-      {/* ---------- список слов ---------- */}
       <div className="card">
         <div className="list-header">
-          <span>Слова ({words.length})</span>
+          <span className="list-title">
+            <Bow className="list-icon" width={16} height={16} />
+            Слова ({words.length})
+          </span>
           <div className="list-actions">
             <button
               className="btn ghost small"
@@ -464,7 +477,7 @@ export const WordsTab = () => {
                     title="Редактировать"
                     onClick={() => startEdit(w)}
                   >
-                    ✎
+                    <Pencil width={16} height={16} />
                   </button>
                   <button
                     className="icon-btn danger"
@@ -474,7 +487,7 @@ export const WordsTab = () => {
                       if (confirm("Удалить «" + w.en + "»?")) deleteWord(w.id);
                     }}
                   >
-                    ✕
+                    <Cross width={16} height={16} />
                   </button>
                 </div>
               </li>
@@ -483,11 +496,10 @@ export const WordsTab = () => {
         </ul>
 
         {visible.length === 0 && (
-          <p className="hint">
-            {words.length === 0
-              ? "Пока пусто. Добавьте первое слово в форме выше."
-              : "В этой папке пока нет слов."}
-          </p>
+          <div className="empty">
+            <CatFace className="empty-cat" width={56} height={56} />
+            <p className="hint">{emptyText}</p>
+          </div>
         )}
       </div>
     </section>

@@ -11,6 +11,7 @@ import {
   uniqByText,
 } from "../lib/words";
 import type { Word } from "../lib/words";
+import { Sparkle } from "../assets";
 
 type Mode = "en-ru" | "ru-en" | "spell";
 
@@ -161,6 +162,7 @@ export const TrainTab = () => {
         <div className="card">
           <div className="scope-row">
             <label className="scope-label" htmlFor="scope-select">
+              <Sparkle className="list-icon" width={16} height={16} />
               Тренировать
             </label>
             <select

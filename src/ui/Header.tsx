@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useStore, type CloudState } from "../store";
 import { currentTheme, toggleTheme, type Theme } from "../theme";
+import { CatFace, CloudIcon, Moon, Sun } from "../assets";
 
 export type TabId = "words" | "train" | "folders";
 
@@ -37,7 +38,6 @@ export const Header = ({ tab, onTab }: Props) => {
 
   const themeLabel =
     theme === "dark" ? "Включить светлую тему" : "Включить тёмную тему";
-
   const canSignIn = cloudState === "signedOut" || cloudState === "error";
   const signedIn =
     Boolean(user) && (cloudState === "ready" || cloudState === "syncing");
@@ -45,13 +45,17 @@ export const Header = ({ tab, onTab }: Props) => {
   return (
     <header>
       <div className="header-top">
-        <h1>Тренажёр английских слов</h1>
+        <div className="brand">
+          <CatFace className="brand-cat" width={34} height={34} />
+          <h1>Тренажёр английских слов</h1>
+        </div>
 
         <div className="header-actions">
           <span
             className={"cloud-status " + CLOUD_CLASS[cloudState]}
             title={user && user.email ? user.email : ""}
           >
+            <CloudIcon width={14} height={14} />
             {CLOUD_TEXT[cloudState]}
           </span>
 
@@ -82,7 +86,7 @@ export const Header = ({ tab, onTab }: Props) => {
             aria-label={themeLabel}
             title={themeLabel}
           >
-            <span>{theme === "dark" ? "☀️" : "🌙"}</span>
+            {theme === "dark" ? <Sun /> : <Moon />}
           </button>
         </div>
       </div>

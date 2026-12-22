@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useStore } from "../store";
-import { folderCounts, folderNames, cleanFolder } from "../lib/words";
+import { cleanFolder, folderCounts, folderNames } from "../lib/words";
+import { Cross, Heart, Pencil, Sparkle } from "../assets";
 
 type Status = { kind: "ok" | "bad"; text: string } | null;
 
@@ -44,8 +45,7 @@ export const FoldersTab = () => {
   const someChecked =
     visibleChecked > 0 && visibleChecked < assignVisible.length;
 
-  /* ---------- создание папки ---------- */
-  const onCreate = (e: React.FormEvent<HTMLFormElement>) => {
+  const onCreate = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const name = cleanFolder(newName);
     if (!name) return;
@@ -60,7 +60,6 @@ export const FoldersTab = () => {
     setStatus({ kind: "ok", text: "Папка «" + name + "» создана." });
   };
 
-  /* ---------- переименование ---------- */
   const onRename = (name: string) => {
     const raw = prompt("Новое название папки:", name);
     if (raw === null) return;
@@ -81,7 +80,6 @@ export const FoldersTab = () => {
     });
   };
 
-  /* ---------- удаление ---------- */
   const onDelete = (name: string) => {
     const count = counts.get(name) ?? 0;
     if (
@@ -100,7 +98,6 @@ export const FoldersTab = () => {
     setStatus({ kind: "ok", text: "Папка «" + name + "» удалена." });
   };
 
-  /* ---------- назначение слов ---------- */
   const openAssign = (name: string) => {
     setAssignFolder(name);
     setSearch("");
@@ -158,7 +155,6 @@ export const FoldersTab = () => {
 
   return (
     <section>
-      {/* ---------- новая папка ---------- */}
       <div className="card">
         <div className="list-header">
           <span>Новая папка</span>
@@ -191,10 +187,12 @@ export const FoldersTab = () => {
         {status && <p className={"hint " + status.kind}>{status.text}</p>}
       </div>
 
-      {/* ---------- список папок ---------- */}
       <div className="card">
         <div className="list-header">
-          <span>Папки ({names.length})</span>
+          <span className="list-title">
+            <Heart className="list-icon" width={16} height={16} />
+            Папки ({names.length})
+          </span>
         </div>
 
         <ul className="folders">
@@ -218,7 +216,7 @@ export const FoldersTab = () => {
                   title="Переименовать"
                   onClick={() => onRename(name)}
                 >
-                  ✎
+                  <Pencil width={16} height={16} />
                 </button>
                 <button
                   className="icon-btn danger"
@@ -226,7 +224,7 @@ export const FoldersTab = () => {
                   title="Удалить папку"
                   onClick={() => onDelete(name)}
                 >
-                  ✕
+                  <Cross width={16} height={16} />
                 </button>
               </div>
             </li>
@@ -234,15 +232,22 @@ export const FoldersTab = () => {
         </ul>
 
         {names.length === 0 && (
-          <p className="hint">Папок пока нет. Создайте первую в форме выше.</p>
+          <div className="empty">
+            <Sparkle className="empty-cat" width={52} height={52} />
+            <p className="hint">
+              Папок пока нет. Создайте первую в форме выше.
+            </p>
+          </div>
         )}
       </div>
 
-      {/* ---------- назначение слов ---------- */}
       {assignFolder && (
         <div className="card">
           <div className="list-header">
-            <span>Папка «{assignFolder}»</span>
+            <span className="list-title">
+              <Sparkle className="list-icon" width={16} height={16} />
+              Папка «{assignFolder}»
+            </span>
             <button
               className="btn ghost small"
               type="button"

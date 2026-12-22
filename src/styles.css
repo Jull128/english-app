@@ -1,45 +1,45 @@
-/* ---------- светлая тема (по умолчанию) ---------- */
+/* ---------- светлая тема: белый + серый, розовый только акцентами ---------- */
 :root {
   color-scheme: light;
-  --bg: #f4f6fa;
-  --bg-soft: #eaeef6;
+  --bg: #f6f6f7;
+  --bg-soft: #f0f0f2;
   --card: #ffffff;
-  --text: #171a20;
-  --muted: #6b7385;
-  --border: #dfe4ec;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-soft: #e6eeff;
+  --text: #17171a;
+  --muted: #6b6b73;
+  --border: #e3e3e8;
+  --accent: #d94f83;
+  --accent-hover: #c13f72;
+  --accent-soft: #fceef4;
   --accent-text: #ffffff;
-  --ok: #15803d;
-  --ok-bg: #e6f5ec;
-  --bad: #c62828;
-  --bad-bg: #fdeaea;
-  --danger: #d92d20;
-  --danger-hover: #b42318;
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --ok: #1f8a53;
+  --ok-bg: #eaf6ee;
+  --bad: #c0392b;
+  --bad-bg: #fdecea;
+  --danger: #c0392b;
+  --danger-hover: #a53124;
+  --shadow-sm: 0 1px 3px rgba(20, 20, 25, 0.07);
 }
 
-/* ---------- тёмная тема ---------- */
+/* ---------- тёмная тема: графит, розовый только акцентами ---------- */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0f1117;
-  --bg-soft: #191d26;
-  --card: #151a22;
-  --text: #e8eaf0;
-  --muted: #939bad;
-  --border: #262c38;
-  --accent: #4b8ef7;
-  --accent-hover: #6ea3fb;
-  --accent-soft: #1b2740;
-  --accent-text: #ffffff;
-  --ok: #3ecf8e;
-  --ok-bg: #12301f;
-  --bad: #f87171;
-  --bad-bg: #3a1c1c;
-  --danger: #e5484d;
-  --danger-hover: #f06a6e;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --bg: #121215;
+  --bg-soft: #1b1b20;
+  --card: #17171b;
+  --text: #ececed;
+  --muted: #9a9aa3;
+  --border: #2a2a31;
+  --accent: #ef8fb4;
+  --accent-hover: #f7a6c4;
+  --accent-soft: #2b2026;
+  --accent-text: #2a0f1c;
+  --ok: #4fc98d;
+  --ok-bg: #17301f;
+  --bad: #f2877c;
+  --bad-bg: #331b18;
+  --danger: #e8695c;
+  --danger-hover: #f08277;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
 * {
@@ -55,12 +55,6 @@ body {
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu,
     "Helvetica Neue", Arial, sans-serif;
   background-color: var(--bg);
-  background-image: radial-gradient(
-    1100px 380px at 50% -140px,
-    var(--accent-soft),
-    transparent 72%
-  );
-  background-repeat: no-repeat;
   color: var(--text);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -73,7 +67,7 @@ body {
 }
 
 .app {
-  max-width: 720px;
+  max-width: 1100px;
   margin: 0 auto;
   padding: 28px 16px 60px;
 }
@@ -86,6 +80,17 @@ body {
   flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 16px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.brand-cat {
+  color: var(--accent);
+  flex: none;
 }
 header h1 {
   font-size: 22px;
@@ -107,13 +112,11 @@ header h1 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 17px;
-  line-height: 1;
   cursor: pointer;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--card);
-  color: var(--text);
+  color: var(--muted);
   box-shadow: var(--shadow-sm);
   transition: 0.15s;
 }
@@ -121,12 +124,22 @@ header h1 {
   border-color: var(--accent);
   color: var(--accent);
 }
+.theme-toggle svg {
+  display: block;
+}
 
 /* ---------- облако ---------- */
 .cloud-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
+}
+.cloud-status svg {
+  flex: none;
+  opacity: 0.75;
 }
 .cloud-status.ok {
   color: var(--ok);
@@ -242,11 +255,12 @@ select {
 }
 input::placeholder {
   color: var(--muted);
-  opacity: 0.75;
+  opacity: 0.8;
 }
 input:focus,
 select:focus {
   border-color: var(--accent);
+  background: var(--card);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 select {
@@ -263,17 +277,27 @@ select {
   flex: 1 1 160px;
 }
 
-/* ---------- список слов ---------- */
+/* ---------- заголовки блоков ---------- */
 .list-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   margin-bottom: 10px;
   font-size: 12px;
   color: var(--muted);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+.list-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.list-icon {
+  color: var(--accent);
+  flex: none;
 }
 .list-actions {
   display: flex;
@@ -287,6 +311,7 @@ select {
   width: 100%;
 }
 
+/* ---------- список слов ---------- */
 .words {
   list-style: none;
   margin: 0;
@@ -330,12 +355,12 @@ select {
 .w-folder {
   align-self: flex-start;
   margin-top: 4px;
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 700;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -351,27 +376,36 @@ select {
   display: flex;
   gap: 4px;
 }
+
 .icon-btn {
   border: none;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  font-size: 15px;
-  padding: 6px 8px;
+  padding: 6px 7px;
   border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: 0.15s;
 }
 .icon-btn:hover {
-  background: var(--bg);
+  background: var(--bg-soft);
   color: var(--text);
 }
 .icon-btn.danger:hover {
+  background: var(--bad-bg);
   color: var(--bad);
 }
+.icon-btn svg {
+  display: block;
+}
+
 .inline-input {
   flex: 1 1 120px;
 }
 
+/* ---------- подсказки, пустые состояния ---------- */
 .hint {
   color: var(--muted);
   font-size: 13px;
@@ -383,6 +417,23 @@ select {
 .hint.bad {
   color: var(--bad);
 }
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 22px 12px 6px;
+  text-align: center;
+}
+.empty-cat {
+  color: var(--accent);
+  opacity: 0.4;
+}
+.empty .hint {
+  margin-top: 4px;
+}
+
 code {
   background: var(--bg-soft);
   border: 1px solid var(--border);
@@ -454,6 +505,7 @@ code {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 10px;
+  margin-top: 4px;
 }
 .mode-btn {
   font: inherit;
@@ -471,7 +523,7 @@ code {
 .mode-btn:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--card);
 }
 .mode-btn:disabled {
   opacity: 0.5;
@@ -521,7 +573,7 @@ code {
 }
 .option:hover:not(:disabled) {
   border-color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--card);
 }
 .option:disabled {
   cursor: default;
@@ -563,6 +615,13 @@ code {
 .feedback.bad {
   background: var(--bad-bg);
   color: var(--bad);
+}
+.feedback.bad::before {
+  content: "Правильный ответ: ";
+  font-weight: 500;
+}
+.feedback.bad::before {
+  content: none;
 }
 
 #next-btn {
@@ -652,4 +711,23 @@ code {
 .icon-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* ---------- узкие экраны ---------- */
+@media (max-width: 520px) {
+  .app {
+    padding: 20px 12px 48px;
+  }
+  header h1 {
+    font-size: 19px;
+  }
+  .header-actions {
+    width: 100%;
+  }
+  .word-stats {
+    display: none;
+  }
+  .folder-actions .btn.small {
+    padding: 6px 8px;
+  }
 }
