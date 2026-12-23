@@ -91,3 +91,9 @@ export function subscribe(cb: () => void): () => void {
     listeners.delete(cb);
   };
 }
+
+/** Готовый заголовок авторизации или undefined, если токена нет. */
+export function authHeader(): Record<string, string> | undefined {
+  const value = getToken();
+  return value ? { Authorization: "OAuth " + value } : undefined;
+}

@@ -26,7 +26,8 @@ export namespace YandexSvcScheme {
   }
 }
 
-/** Ответ /resources/upload и /resources/download — объект Link. */
+/* ---------- DTO ---------- */
+
 export type CloudLinkDTO = {
   href: string;
   method?: "GET" | "PUT";
@@ -41,7 +42,6 @@ export const cloudLinkDTOSchema = z.object({
   operation_id: z.string().optional(),
 });
 
-/** Содержимое app:/english-trainer.json. */
 export type CloudFileDTO = {
   words?: unknown[];
   folders?: string[];
@@ -54,12 +54,13 @@ export const cloudFileDTOSchema = z.object({
   updated_at: z.number().optional(),
 });
 
-/** Тело ошибки Диска: { error, description, message }. */
 export const diskErrorDTOSchema = z.object({
   error: z.string(),
   description: z.string().optional(),
   message: z.string().optional(),
 });
+
+/* ---------- схема сервиса ---------- */
 
 export namespace DiskSvcScheme {
   export namespace UploadLink {
@@ -98,7 +99,6 @@ export namespace DiskSvcScheme {
     export interface Request {
       path: string;
     }
-    /** DELETE отвечает 204 без тела */
     export type Response = void;
     export type Result = void;
   }

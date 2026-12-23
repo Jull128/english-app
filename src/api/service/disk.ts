@@ -5,14 +5,10 @@ import {
   RETRY_BASE_DELAY_MS,
 } from "../../constants";
 import { convertToCamelCase } from "../../lib";
-import {
-  cloudFileDTOSchema,
-  type CloudFileDTO,
-  DiskSvcScheme,
-} from "../schema";
+import { cloudFileDTOSchema, type DiskSvcScheme } from "../schema";
 import { ApiError, isRetryable } from "./errors";
 import { api, fileApi, parseLink, toApiError } from "./http";
-import { getToken } from "./token";
+import { authHeader } from "./token";
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -29,6 +25,8 @@ function serialize<T>(task: () => Promise<T>): Promise<T> {
 }
 
 export class DiskSvc {
+  /* ---------- ссылки ---------- */
+
   static async getUploadLink(
     req: DiskSvcScheme.UploadLink.Request,
   ): Promise<DiskSvcScheme.UploadLink.Result> {
@@ -58,7 +56,7 @@ export class DiskSvc {
     return convertToCamelCase(parseLink(res.data));
   }
 
-  /* ---------- чтение файла словаря ---------- */
+  /* ---------- чтение словаря ---------- */
 
   static async downloadFile(): Promise<DiskSvcScheme.File.Result | null> {
     let link: DiskSvcScheme.DownloadLink.Result;
@@ -71,21 +69,18 @@ export class DiskSvc {
       throw e;
     }
 
-    const token = getToken();
-    if (!token) throw new ApiError("Нет токена", 401);
+    const header = authHeader();
+    if (!header) throw new ApiError("Нет токена", 401);
 
     let res;
 
     try {
-      /* По документации файл скачивается с тем же OAuth-токеном.
-       Без Authorization downloader отвечает 403 — проверено. */
+      /* Документация: файл скачивается по href с тем же OAuth-токеном. */
       res = await fileApi.get<string>(link.href, {
-        headers: { Accept: "*/*", Authorization: "OAuth " + token },
+        headers: { Accept: "*/*", ...header },
         responseType: "text",
-        transformResponse: [(d) => d],
       });
     } catch (e) {
-      /* fileApi без интерсептора → здесь AxiosError, а не ApiError */
       throw toApiError(e);
     }
 
@@ -106,21 +101,29 @@ export class DiskSvc {
     return convertToCamelCase(check.data);
   }
 
-  /* ---------- запись файла словаря ---------- */
+  /* ---------- запись словаря ---------- */
 
   private static async uploadOnce(
     payload: DiskSvcScheme.UploadFile.Request,
   ): Promise<void> {
+    /* ссылка запрашивается заново на каждой попытке: она живёт 30 минут */
     const link = await DiskSvc.getUploadLink({
       path: CLOUD_FILE_PATH,
       overwrite: true,
     });
 
-    const res = await fileApi.put(link.href, JSON.stringify(payload), {
-      /* text/plain — «простой» CORS-тип: браузер не шлёт preflight
-         к uploader*.disk.yandex.net. Содержимое читается через JSON.parse. */
-      headers: { "Content-Type": "text/plain;charset=UTF-8" },
-    });
+    let res;
+
+    try {
+      /* По href — без Authorization: ссылка уже подписана, а лишний
+         заголовок включает CORS-preflight к uploader*.disk.yandex.net.
+         text/plain — «простой» тип, тоже без preflight. */
+      res = await fileApi.put(link.href, JSON.stringify(payload), {
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      });
+    } catch (e) {
+      throw toApiError(e);
+    }
 
     /* 202 Accepted — файл принят, но ещё не перенесён в Диск: даём осесть,
        иначе следующая операция по тому же пути получит 423. */
@@ -135,8 +138,6 @@ export class DiskSvc {
 
       for (let attempt = 0; attempt < RETRY_ATTEMPTS; attempt++) {
         try {
-          /* ссылка запрашивается заново на каждой попытке: она живёт 30 минут
-             и одноразовая */
           await DiskSvc.uploadOnce(payload);
           return;
         } catch (e) {
@@ -166,5 +167,3 @@ export class DiskSvc {
     }
   }
 }
-
-export type { CloudFileDTO };

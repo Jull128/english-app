@@ -14,14 +14,14 @@ export const FoldersTab = () => {
         autoComplete="off"
       >
         <input
-          className="min-h-[46px] min-w-0 flex-[1_1_220px] rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft max-[520px]:basis-full"
+          className="min-h-11.5 min-w-0 flex-[1_1_220px] rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft max-[520px]:basis-full"
           value={v.newName}
           onChange={(e) => v.setNewName(e.target.value)}
           placeholder={FOLDER_TEXT.createPlaceholder}
           autoComplete="off"
         />
         <button
-          className="inline-flex min-h-[46px] flex-none cursor-pointer items-center justify-center rounded-[14px] border border-transparent bg-accent px-5 py-2.5 text-[15px] font-semibold text-accent-contrast transition hover:bg-accent-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px max-[520px]:flex-1 max-[520px]:basis-full"
+          className="inline-flex min-h-11.5 flex-none cursor-pointer items-center justify-center rounded-[14px] border border-transparent bg-accent px-5 py-2.5 text-[15px] font-semibold text-accent-contrast transition hover:bg-accent-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px max-[520px]:flex-1 max-[520px]:basis-full"
           type="submit"
         >
           {FOLDER_TEXT.createSubmit}
@@ -43,8 +43,8 @@ export const FoldersTab = () => {
       )}
 
       {/* ---------- список папок ---------- */}
-      <div className="mb-4 rounded-[22px] border border-line bg-card p-[18px] shadow-card desk:p-6">
-        <div className="mb-4 inline-flex items-center gap-[9px] text-[19px] font-bold tracking-[-0.02em]">
+      <div className="mb-4 rounded-[22px] border border-line bg-card p-4.5 shadow-card desk:p-6">
+        <div className="mb-4 inline-flex items-center gap-2.25 text-[19px] font-bold tracking-[-0.02em]">
           <Bow className="shrink-0 text-2xl text-accent" />
           <span>{FOLDER_TEXT.title}</span>
         </div>

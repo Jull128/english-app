@@ -1,4 +1,8 @@
-import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
+import axios, {
+  AxiosError,
+  type AxiosInstance,
+  type InternalAxiosRequestConfig,
+} from "axios";
 import {
   API_TIMEOUT_MS,
   DISK_API_BASE,
@@ -9,10 +13,11 @@ import {
   diskErrorDTOSchema,
   type CloudLinkDTO,
 } from "../schema";
+
 import { ApiError } from "./errors";
 import { clearToken, getToken, setProfile } from "./token";
 
-/* ---------- ошибка из ответа ---------- */
+/* ---------- нормализация ошибки ---------- */
 
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
@@ -40,22 +45,24 @@ export function toApiError(error: unknown): ApiError {
   );
 }
 
-/* ---------- api: запросы к Диску с токеном ---------- */
+/* ---------- api: запросы к API Диска, токен ставит интерсептор ---------- */
 
-export const api = axios.create({
+export const api: AxiosInstance = axios.create({
   baseURL: DISK_API_BASE,
   timeout: API_TIMEOUT_MS,
 });
 
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  /* Документация: API принимает application/json, но для /resources/content
-     вызывающий код может попросить Accept: * — уважаем его. */
+  /* Документация: API принимает только application/json.
+     Но для ссылки на скачивание тела нужен Accept: * — уважаем то,
+     что задал вызывающий код. */
   if (!config.headers.has("Accept")) {
     config.headers.set("Accept", "application/json");
   }
 
   const token = getToken();
   if (token) config.headers.set("Authorization", "OAuth " + token);
+
   return config;
 });
 
@@ -74,11 +81,11 @@ api.interceptors.response.use(
   },
 );
 
-/* ---------- fileApi: загрузчик и хранилище, БЕЗ интерсепторов ----------
-   На uploader ссылка уже авторизована подписью: заголовок Authorization
-   там не нужен и ломает CORS. */
+/* ---------- fileApi: обращения по href (uploader / downloader) ----------
+   Интерсепторов нет: заголовки ставит сам сервис — на uploader токен
+   не нужен и ломает CORS, на downloader, наоборот, обязателен. */
 
-export const fileApi = axios.create({
+export const fileApi: AxiosInstance = axios.create({
   timeout: FILE_TIMEOUT_MS,
 });
 
