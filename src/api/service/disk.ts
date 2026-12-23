@@ -4,7 +4,7 @@ import {
   RETRY_ATTEMPTS,
   RETRY_BASE_DELAY_MS,
 } from "../../constants";
-import { convertToCamelCase } from "../../lib";
+import { convertToCamelCase } from "../../lib/convertKeys";
 import { cloudFileDTOSchema, type DiskSvcScheme } from "../schema";
 import { ApiError, isRetryable } from "./errors";
 import { api, fileApi, parseLink, toApiError } from "./http";
@@ -35,10 +35,7 @@ export class DiskSvc {
     const res = await api.get<DiskSvcScheme.UploadLink.Response>(
       "/resources/upload",
       {
-        params: {
-          path: req.path,
-          overwrite: req.overwrite ? "true" : "false",
-        },
+        params: { path: req.path, overwrite: req.overwrite ? "true" : "false" },
       },
     );
 
@@ -69,23 +66,7 @@ export class DiskSvc {
       throw e;
     }
 
-    const header = authHeader();
-    if (!header) throw new ApiError("Нет токена", 401);
-
-    let res;
-
-    try {
-      /* Документация: файл скачивается по href с тем же OAuth-токеном. */
-      res = await fileApi.get<string>(link.href, {
-        headers: { Accept: "*/*", ...header },
-        responseType: "text",
-      });
-    } catch (e) {
-      throw toApiError(e);
-    }
-
-    const raw =
-      typeof res.data === "string" ? res.data : JSON.stringify(res.data ?? "");
+    const raw = await DiskSvc.fetchHrefText(link.href);
     if (!raw.trim()) return null;
 
     let parsed: unknown;
@@ -99,6 +80,67 @@ export class DiskSvc {
     if (!check.success) throw new ApiError("Файл не подходит по схеме", 0);
 
     return convertToCamelCase(check.data);
+  }
+
+  /* Ссылка из /resources/download живёт на downloader.disk.yandex.ru.
+     Сначала пробуем её «простым» запросом: без Authorization и без
+     не-safelisted заголовков — тогда браузер не шлёт OPTIONS, а редирект
+     302 → *.storage.yandex.net проходит сам. Токен добавляем только если
+     Диск его потребовал (тогда на хосте возможен CORS — см. ниже). */
+  private static async fetchHrefText(href: string): Promise<string> {
+    let res: Response;
+
+    try {
+      res = await fetch(href, {
+        method: "GET",
+        credentials: "omit",
+        redirect: "follow",
+        headers: { Accept: "*/*" },
+      });
+    } catch {
+      throw new ApiError(
+        "Запрос к downloader заблокирован браузером (CORS) или сеть недоступна",
+        0,
+      );
+    }
+
+    if (res.ok) return res.text();
+
+    if (res.status !== 401 && res.status !== 403) {
+      throw new ApiError("download " + res.status, res.status);
+    }
+
+    /* Диск потребовал токен. Authorization — не-safelisted заголовок,
+       значит будет preflight; downloader должен ответить на него ACAO. */
+    const header = authHeader();
+    if (!header) throw new ApiError("Нет токена", 401);
+
+    try {
+      const withAuth = await fetch(href, {
+        method: "GET",
+        credentials: "omit",
+        redirect: "follow",
+        headers: { Accept: "*/*", ...header },
+      });
+
+      if (withAuth.ok) return withAuth.text();
+
+      const body = await withAuth.text();
+      throw new ApiError(
+        "download " +
+          withAuth.status +
+          (body ? " — " + body.slice(0, 200) : ""),
+        withAuth.status,
+      );
+    } catch (e) {
+      if (e instanceof ApiError) throw e;
+
+      throw new ApiError(
+        "Ссылка на скачивание требует OAuth-токен, а запрос с ним блокирует CORS. " +
+          "Нужен прокси или кнопка «Скачать файл» (window.open).",
+        0,
+      );
+    }
   }
 
   /* ---------- запись словаря ---------- */
@@ -116,7 +158,7 @@ export class DiskSvc {
 
     try {
       /* По href — без Authorization: ссылка уже подписана, а лишний
-         заголовок включает CORS-preflight к uploader*.disk.yandex.net.
+         заголовок включает preflight к uploader*.disk.yandex.net.
          text/plain — «простой» тип, тоже без preflight. */
       res = await fileApi.put(link.href, JSON.stringify(payload), {
         headers: { "Content-Type": "text/plain;charset=UTF-8" },
@@ -125,8 +167,7 @@ export class DiskSvc {
       throw toApiError(e);
     }
 
-    /* 202 Accepted — файл принят, но ещё не перенесён в Диск: даём осесть,
-       иначе следующая операция по тому же пути получит 423. */
+    /* 202 Accepted — файл принят, но ещё не перенесён в Диск: даём осесть. */
     if (res.status === 202) await sleep(ACCEPTED_SETTLE_MS);
   }
 
@@ -143,7 +184,7 @@ export class DiskSvc {
         } catch (e) {
           last = e;
           if (!isRetryable(e) || attempt === RETRY_ATTEMPTS - 1) throw e;
-          await sleep(RETRY_BASE_DELAY_MS * 2 ** attempt); // 0.5 → 1 → 2 с
+          await sleep(RETRY_BASE_DELAY_MS * 2 ** attempt);
         }
       }
 
@@ -161,7 +202,6 @@ export class DiskSvc {
         params: { path: req.path, permanently: "true" },
       });
     } catch (e) {
-      /* 404 — файла уже нет, для нас это успех */
       if (e instanceof ApiError && e.status === 404) return;
       throw e;
     }
