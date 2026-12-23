@@ -12,6 +12,7 @@ import {
 } from "../schema";
 import { ApiError, isRetryable } from "./errors";
 import { api, fileApi, parseLink, toApiError } from "./http";
+import { getToken } from "./token";
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -70,17 +71,21 @@ export class DiskSvc {
       throw e;
     }
 
-    /* По подписанной ссылке — БЕЗ Authorization и без кастомных заголовков:
-       это «простой» CORS-запрос, предварительный OPTIONS не отправляется.
-       Accept: * — значение CORS-safelisted, preflight не включает. */
+    const token = getToken();
+    if (!token) throw new ApiError("Нет токена", 401);
+
     let res;
+
     try {
+      /* По документации файл скачивается с тем же OAuth-токеном.
+       Без Authorization downloader отвечает 403 — проверено. */
       res = await fileApi.get<string>(link.href, {
+        headers: { Accept: "*/*", Authorization: "OAuth " + token },
         responseType: "text",
         transformResponse: [(d) => d],
-        headers: { Accept: "*/*" },
       });
     } catch (e) {
+      /* fileApi без интерсептора → здесь AxiosError, а не ApiError */
       throw toApiError(e);
     }
 
