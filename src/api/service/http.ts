@@ -48,12 +48,14 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  /* Документация: API принимает только application/json. */
-  config.headers.set("Accept", "application/json");
+  /* Документация: API принимает application/json, но для /resources/content
+     вызывающий код может попросить Accept: * — уважаем его. */
+  if (!config.headers.has("Accept")) {
+    config.headers.set("Accept", "application/json");
+  }
 
-  const token = getToken(); // string | null
+  const token = getToken();
   if (token) config.headers.set("Authorization", "OAuth " + token);
-
   return config;
 });
 

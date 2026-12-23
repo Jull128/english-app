@@ -61,28 +61,44 @@ export class DiskSvc {
   /* ---------- чтение файла словаря ---------- */
 
   static async downloadFile(): Promise<DiskSvcScheme.File.Result | null> {
-    let link: DiskSvcScheme.DownloadLink.Result;
+    let res;
 
     try {
-      link = await DiskSvc.getDownloadLink({ path: CLOUD_FILE_PATH });
+      /* Содержимое отдаётся с того же хоста cloud-api.yandex.net,
+         который поддерживает CORS. Ссылка из /resources/download ведёт
+         на downloader.disk.yandex.ru и в браузере блокируется:
+         preflight из-за Authorization + редирект на *.storage.yandex.net,
+         где заголовок авторизации снимается. */
+      res = await api.get<string>("/resources/content", {
+        params: { path: CLOUD_FILE_PATH },
+        headers: { Accept: "*/*" },
+        responseType: "text",
+        transformResponse: [(data) => data],
+      });
     } catch (e) {
       /* 404 — файла ещё нет, это нормальное первое состояние */
       if (e instanceof ApiError && e.status === 404) return null;
       throw e;
     }
 
-    /* Документация: файл скачивается с тем же OAuth-токеном */
-    const res = await fileApi.get(link.href, {
-      headers: {
-        Accept: "application/json",
-        Authorization: "OAuth " + getToken(),
-      },
-    });
+    const raw =
+      typeof res.data === "string" ? res.data : JSON.stringify(res.data ?? "");
 
-    const parsed = cloudFileDTOSchema.safeParse(res.data);
-    if (!parsed.success) throw new ApiError("Файл на Диске повреждён", 0);
+    if (!raw.trim()) return null;
 
-    return convertToCamelCase(parsed.data);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new ApiError("Файл на Диске повреждён (не JSON)", 0);
+    }
+
+    const check = cloudFileDTOSchema.safeParse(parsed);
+    if (!check.success) {
+      throw new ApiError("Файл на Диске не подходит по схеме", 0);
+    }
+
+    return convertToCamelCase(check.data);
   }
 
   /* ---------- запись файла словаря ---------- */
