@@ -5,6 +5,17 @@ import type { Word } from "../lib/words";
 import { CatFace, Cross, Heart, Pencil, Sparkle } from "../assets";
 
 type Status = { kind: "ok" | "bad"; text: string } | null;
+type FolderView = "cards" | "table";
+
+const VIEW_KEY = "english-trainer.folders-view.v1";
+
+const loadView = (): FolderView => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "table" ? "table" : "cards";
+  } catch {
+    return "cards";
+  }
+};
 
 export const FoldersTab = () => {
   const {
@@ -29,6 +40,16 @@ export const FoldersTab = () => {
 
   const [openFolder, setOpenFolder] = useState<string | null>(null);
   const [openSearch, setOpenSearch] = useState("");
+  const [view, setView] = useState<FolderView>(loadView);
+
+  const changeView = (next: FolderView) => {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      /* приватный режим — просто не запоминаем */
+    }
+  };
 
   const names = useMemo(() => folderNames(folders, words), [folders, words]);
   const counts = useMemo(() => folderCounts(words), [words]);
@@ -257,13 +278,48 @@ export const FoldersTab = () => {
             </span>
           </div>
 
-          <input
-            className="mt-4 mb-3 min-h-[46px] w-full min-w-0 rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft"
-            value={openSearch}
-            onChange={(e) => setOpenSearch(e.target.value)}
-            placeholder="Поиск по словам и переводам"
-            autoComplete="off"
-          />
+          <div className="mt-4 mb-3 flex flex-wrap items-center gap-2.5">
+            <input
+              className="min-h-[46px] min-w-0 flex-1 basis-[220px] rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft"
+              value={openSearch}
+              onChange={(e) => setOpenSearch(e.target.value)}
+              placeholder="Поиск по словам и переводам"
+              autoComplete="off"
+            />
+
+            <div
+              className="flex items-center gap-1 rounded-xl border border-line bg-panel p-1"
+              role="group"
+              aria-label="Вид списка слов"
+            >
+              <button
+                className={
+                  "min-h-[34px] cursor-pointer rounded-lg px-3 text-[13px] font-semibold transition focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent " +
+                  (view === "cards"
+                    ? "bg-card text-accent shadow-sm"
+                    : "text-muted hover:text-ink")
+                }
+                type="button"
+                aria-pressed={view === "cards"}
+                onClick={() => changeView("cards")}
+              >
+                Карточки
+              </button>
+              <button
+                className={
+                  "min-h-[34px] cursor-pointer rounded-lg px-3 text-[13px] font-semibold transition focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent " +
+                  (view === "table"
+                    ? "bg-card text-accent shadow-sm"
+                    : "text-muted hover:text-ink")
+                }
+                type="button"
+                aria-pressed={view === "table"}
+                onClick={() => changeView("table")}
+              >
+                Таблица
+              </button>
+            </div>
+          </div>
 
           {openedVisible.length === 0 ? (
             <div className="flex flex-col items-center px-4 py-11 text-center">
@@ -278,12 +334,13 @@ export const FoldersTab = () => {
                   : "Ничего не найдено."}
               </p>
             </div>
-          ) : (
+          ) : view === "cards" ? (
+            /* ---------- режим «карточки» ---------- */
             <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,310px),1fr))] gap-2.5 p-0">
               {openedVisible.map((w) => (
                 <li
                   key={w.id}
-                  className="flex min-w-0 flex-col items-start justify-between gap-2.5 rounded-[16px] border border-line p-3.5 transition hover:border-line-strong hover:bg-panel"
+                  className="flex min-w-0 flex-col items-start gap-2.5 rounded-[16px] border border-line p-3.5 transition hover:border-line-strong hover:bg-panel"
                 >
                   <div className="flex w-full min-w-0 flex-col">
                     <span className="text-[17px] leading-snug font-bold tracking-[-0.01em] [overflow-wrap:anywhere]">
@@ -345,6 +402,78 @@ export const FoldersTab = () => {
                 </li>
               ))}
             </ul>
+          ) : (
+            /* ---------- режим «таблица» ---------- */
+            <div className="overflow-x-auto rounded-[16px] border border-line">
+              <table className="w-full min-w-[520px] border-collapse text-left">
+                <thead className="bg-panel text-[13px] text-muted">
+                  <tr>
+                    <th className="px-3 py-2.5 font-semibold">Слово</th>
+                    <th className="px-3 py-2.5 font-semibold">Перевод</th>
+                    <th className="w-[64px] px-3 py-2.5 text-center font-semibold">
+                      ✓
+                    </th>
+                    <th className="w-[64px] px-3 py-2.5 text-center font-semibold">
+                      ✗
+                    </th>
+                    <th className="w-[150px] px-3 py-2.5 text-right font-semibold">
+                      <span className="sr-only">Действия</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {openedVisible.map((w) => (
+                    <tr
+                      key={w.id}
+                      className="border-t border-line align-middle transition hover:bg-panel"
+                    >
+                      <td className="px-3 py-3 text-[15px] font-bold [overflow-wrap:anywhere]">
+                        {w.en}
+                      </td>
+                      <td className="px-3 py-3 text-sm text-muted [overflow-wrap:anywhere]">
+                        {w.ru}
+                      </td>
+                      <td
+                        className={
+                          "px-3 py-3 text-center text-[13px] font-bold tabular-nums " +
+                          (w.ok > 0 ? "text-ok" : "text-muted opacity-60")
+                        }
+                        title="Правильных ответов"
+                      >
+                        {w.ok}
+                      </td>
+                      <td
+                        className={
+                          "px-3 py-3 text-center text-[13px] font-bold tabular-nums " +
+                          (w.fail > 0 ? "text-bad" : "text-muted opacity-60")
+                        }
+                        title="Ошибочных ответов"
+                      >
+                        {w.fail}
+                      </td>
+                      <td className="px-3 py-3 text-right whitespace-nowrap">
+                        <button
+                          className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-card focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px"
+                          type="button"
+                          title="Убрать слово из папки (само слово останется)"
+                          onClick={() => removeFromFolder(w)}
+                        >
+                          Убрать
+                        </button>
+                        <button
+                          className="ml-1 inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition hover:bg-bad-soft hover:text-bad focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                          type="button"
+                          title="Удалить слово"
+                          onClick={() => deleteWordFromFolder(w)}
+                        >
+                          <Cross width={16} height={16} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       ) : (
