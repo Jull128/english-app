@@ -12,7 +12,6 @@ import {
 } from "../schema";
 import { ApiError, isRetryable } from "./errors";
 import { api, fileApi, parseLink } from "./http";
-import { getToken } from "./token";
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
