@@ -1,13 +1,15 @@
-import { StrictMode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AuthSvc } from "./api";
 import { createRoot } from "react-dom/client";
-import App from "./App";
+import { App } from "./App";
 import "./styles.css";
 
-const root = document.getElementById("root");
-if (!root) throw new Error("#root не найден");
+AuthSvc.consumeRedirect();
 
-createRoot(root).render(
-  <StrictMode>
+const queryClient = new QueryClient();
+
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={queryClient}>
     <App />
-  </StrictMode>,
+  </QueryClientProvider>,
 );

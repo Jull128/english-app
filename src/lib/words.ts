@@ -1,181 +1,190 @@
-export const WORDS_KEY = "english-trainer.words.v1";
-export const FOLDERS_KEY = "english-trainer.folders.v1";
+import type { ScopeData, Word } from "../types";
+
+/** Спецзначение фильтра «слова без папки» — не пересекается с реальными именами. */
 export const NO_FOLDER = "__none__";
 
-export type Word = {
-  id: string;
-  en: string;
-  ru: string;
-  folder: string;
-  ok: number;
-  fail: number;
-};
+/** Схлопывает пробелы: из RTF/файла слово может прийти с двойными. */
+export const clean = (value: string): string =>
+  value.replace(/\s+/g, " ").trim();
 
-export type WordDraft = Pick<Word, "en" | "ru" | "folder">;
+export const newId = (): string =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-export const uid = (): string =>
-  Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+export const makeWord = (en: string, ru: string, folder: string): Word => ({
+  id: newId(),
+  en: clean(en),
+  ru: clean(ru),
+  folder: clean(folder),
+  ok: 0,
+  fail: 0,
+});
 
-export const norm = (s: string): string =>
-  String(s).trim().toLowerCase().replace(/\s+/g, " ");
+/** Ключ уникальности пары: en + ru + папка, регистр не важен.
+    Разделитель \u0001 не встречается в тексте, поэтому склейка не даёт коллизий. */
+export const pairKey = (en: string, ru: string, folder: string): string =>
+  (en + "\u0001" + ru + "\u0001" + folder).toLocaleLowerCase();
 
-export const cleanFolder = (s: unknown): string =>
-  String(s ?? "")
-    .trim()
-    .replace(/\s+/g, " ");
+export const emptyScopeData = (): ScopeData => ({ words: [], folders: [] });
 
-export function wordKey(w: WordDraft): string {
-  return norm(w.en) + "|" + norm(w.ru) + "|" + cleanFolder(w.folder);
-}
+/** Разбирает произвольный массив (localStorage, JSON-импорт, файл на Диске). */
+export function parseWords(raw: unknown): Word[] {
+  if (!Array.isArray(raw)) return [];
 
-export function makeWord(
-  en: string,
-  ru: string,
-  folder = "",
-  ok = 0,
-  fail = 0,
-): Word {
-  return {
-    id: uid(),
-    en: String(en).trim(),
-    ru: String(ru).trim(),
-    folder: cleanFolder(folder),
-    ok: Number(ok) || 0,
-    fail: Number(fail) || 0,
-  };
-}
-
-export function normalizeWord(raw: unknown): Word | null {
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown>;
-  if (typeof r.en !== "string" || typeof r.ru !== "string") return null;
-
-  const en = r.en.trim();
-  const ru = r.ru.trim();
-  if (!en || !ru) return null;
-
-  return {
-    id: typeof r.id === "string" && r.id ? r.id : uid(),
-    en,
-    ru,
-    folder: typeof r.folder === "string" ? cleanFolder(r.folder) : "",
-    ok: Number(r.ok) || 0,
-    fail: Number(r.fail) || 0,
-  };
-}
-
-export function loadWords(): Word[] {
-  try {
-    const raw = localStorage.getItem(WORDS_KEY);
-    if (!raw) return [];
-    const data: unknown = JSON.parse(raw);
-    if (!Array.isArray(data)) return [];
-    return data.map(normalizeWord).filter((w): w is Word => w !== null);
-  } catch {
-    return [];
-  }
-}
-
-export function uniqFolders(list: string[]): string[] {
+  const out: Word[] = [];
   const seen = new Set<string>();
-  const out: string[] = [];
-  list.map(cleanFolder).forEach((f) => {
-    if (!f || seen.has(f)) return;
-    seen.add(f);
-    out.push(f);
-  });
+
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+
+    const v = item as Record<string, unknown>;
+    const en = typeof v.en === "string" ? clean(v.en) : "";
+    const ru = typeof v.ru === "string" ? clean(v.ru) : "";
+    if (!en || !ru) continue;
+
+    const folder = typeof v.folder === "string" ? clean(v.folder) : "";
+    const key = pairKey(en, ru, folder);
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    out.push({
+      id: typeof v.id === "string" && v.id ? v.id : newId(),
+      en,
+      ru,
+      folder,
+      ok:
+        typeof v.ok === "number" && Number.isFinite(v.ok)
+          ? Math.max(0, Math.trunc(v.ok))
+          : 0,
+      fail:
+        typeof v.fail === "number" && Number.isFinite(v.fail)
+          ? Math.max(0, Math.trunc(v.fail))
+          : 0,
+    });
+  }
+
   return out;
 }
 
-export function loadFolders(): string[] {
-  try {
-    const raw = localStorage.getItem(FOLDERS_KEY);
-    if (!raw) return [];
-    const data: unknown = JSON.parse(raw);
-    if (!Array.isArray(data)) return [];
-    return uniqFolders(data.filter((f): f is string => typeof f === "string"));
-  } catch {
-    return [];
-  }
-}
+export function parseFolders(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
 
-export function saveLocal(words: Word[], folders: string[]): void {
-  try {
-    localStorage.setItem(WORDS_KEY, JSON.stringify(words));
-    localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders));
-  } catch {
-    /* квота переполнена — данные остаются в памяти */
-  }
-}
-
-export function folderCounts(words: Word[]): Map<string, number> {
-  const map = new Map<string, number>();
-  words.forEach((w) => {
-    if (w.folder) map.set(w.folder, (map.get(w.folder) || 0) + 1);
-  });
-  return map;
-}
-
-export function folderNames(folders: string[], words: Word[]): string[] {
-  const set = new Set<string>(folders);
-  words.forEach((w) => {
-    if (w.folder) set.add(w.folder);
-  });
-  return Array.from(set).sort((a, b) => a.localeCompare(b, "ru"));
-}
-
-export function shuffle<T>(arr: T[]): T[] {
-  const a = arr.slice();
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = a[i];
-    a[i] = a[j];
-    a[j] = tmp;
-  }
-  return a;
-}
-
-export function uniqByText(list: string[]): string[] {
+  const out: string[] = [];
   const seen = new Set<string>();
-  return list.filter((t) => {
-    const k = norm(t);
-    if (!k || seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+
+    const name = clean(item);
+    if (!name || seen.has(name)) continue;
+
+    seen.add(name);
+    out.push(name);
+  }
+
+  return out;
 }
 
-export function inScope(w: Word, scope: string): boolean {
+/** Имена для datalist и фильтра: объединение папок из списка и из слов. */
+export function folderNames(folders: string[], words: Word[]): string[] {
+  const names = new Set<string>();
+
+  for (const f of folders) {
+    const name = clean(f);
+    if (name) names.add(name);
+  }
+  for (const w of words) if (w.folder) names.add(w.folder);
+
+  return Array.from(names).sort((a, b) => a.localeCompare(b, "ru"));
+}
+
+/** Сколько слов в каждой папке. Слова без папки сюда не попадают. */
+export function folderCounts(words: Word[]): Map<string, number> {
+  const counts = new Map<string, number>();
+
+  for (const w of words) {
+    if (!w.folder) continue;
+    counts.set(w.folder, (counts.get(w.folder) ?? 0) + 1);
+  }
+
+  return counts;
+}
+
+/** Фильтр по папке: пустая строка — все, NO_FOLDER — без папки. */
+export function byFolder(words: Word[], filter: string): Word[] {
+  if (!filter) return words;
+  if (filter === NO_FOLDER) return words.filter((w) => !w.folder);
+  return words.filter((w) => w.folder === filter);
+}
+
+/** Имя папки: слеши убираем, пробелы схлопываем — имя попадает
+    в фильтр, в datalist и в подписи. */
+export const cleanFolder = (value: string): string =>
+  value
+    .replace(/[\\/]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** filter === "" → все, NO_FOLDER → без папки, иначе — по имени. */
+export function filterWords(words: Word[], filter: string): Word[] {
+  if (!filter) return words;
+  if (filter === NO_FOLDER) return words.filter((w) => !w.folder);
+  return words.filter((w) => w.folder === filter);
+}
+
+/** Нормализация для сравнения ответов: регистр и лишние пробелы не важны. */
+export const norm = (s: string): string =>
+  s.replace(/\s+/g, " ").trim().toLocaleLowerCase();
+
+/** Область тренировки: "" — все, NO_FOLDER — без папки, иначе имя папки. */
+export const inScope = (w: Word, scope: string): boolean => {
   if (!scope) return true;
   if (scope === NO_FOLDER) return !w.folder;
   return w.folder === scope;
+};
+
+/** Тасование Фишера — Йетса, исходный массив не мутируется. */
+export function shuffle<T>(items: T[]): T[] {
+  const out = [...items];
+
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const a = out[i]!;
+    const b = out[j]!;
+    out[i] = b;
+    out[j] = a;
+  }
+
+  return out;
 }
 
-/* Объединение локального и облачного наборов.
-   Ключ — en+ru+folder; статистика берётся по максимуму. */
-export function mergeWords(local: Word[], remote: unknown[]): Word[] {
-  const map = new Map<string, Word>();
-  local.forEach((w) => map.set(wordKey(w), { ...w }));
+/** Убирает дубликаты по нормализованному тексту, порядок сохраняется. */
+export function uniqByText(items: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
 
-  (remote || []).forEach((raw) => {
-    const rw = normalizeWord(raw);
-    if (!rw) return;
+  for (const item of items) {
+    const k = norm(item);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push(item);
+  }
 
-    const k = wordKey(rw);
-    const cur = map.get(k);
-    if (!cur) {
-      map.set(k, rw);
-      return;
-    }
-    cur.ok = Math.max(cur.ok || 0, rw.ok || 0);
-    cur.fail = Math.max(cur.fail || 0, rw.fail || 0);
-  });
-
-  return Array.from(map.values());
+  return out;
 }
 
-/* Проверка написания: «color/colour» — оба варианта верны */
-export function spellMatches(input: string, en: string): boolean {
-  const variants = String(en).split("/").map(norm).filter(Boolean);
-  return variants.includes(norm(input));
+const SPELL_STRIP = /['’`]/g;
+
+/** Проверка написания: принимаются варианты через слэш (color/colour). */
+export function spellMatches(typed: string, answer: string): boolean {
+  const t = norm(typed).replace(SPELL_STRIP, "");
+  if (!t) return false;
+
+  const variants = answer
+    .split("/")
+    .map((v) => norm(v).replace(SPELL_STRIP, ""))
+    .filter(Boolean);
+
+  return variants.includes(t);
 }

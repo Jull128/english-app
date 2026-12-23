@@ -1,71 +1,9 @@
-import { useState, type ReactNode } from "react";
-import { useStore, type CloudState } from "../store";
-import { currentTheme, toggleTheme, type Theme } from "../theme";
 import { CatFace, CloudIcon, Moon, Sun } from "../assets";
-
-export type TabId = "words" | "train" | "folders";
-
-const TabIcon = ({ children }: { children: ReactNode }) => (
-  <svg
-    width={21}
-    height={21}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={2}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    {children}
-  </svg>
-);
-
-const TABS: Array<{ id: TabId; label: string; icon: ReactNode }> = [
-  {
-    id: "words",
-    label: "Слова",
-    icon: (
-      <TabIcon>
-        <path d="M12 6v14M3 5h5a4 4 0 0 1 4 3 4 4 0 0 1 4-3h5v13h-6a3 3 0 0 0-3 2 3 3 0 0 0-3-2H3z" />
-      </TabIcon>
-    ),
-  },
-  {
-    id: "train",
-    label: "Тренировка",
-    icon: (
-      <TabIcon>
-        <path d="M13 2 4 14h7l-1 8 10-13h-7z" />
-      </TabIcon>
-    ),
-  },
-  {
-    id: "folders",
-    label: "Папки",
-    icon: (
-      <TabIcon>
-        <path d="M3 6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-      </TabIcon>
-    ),
-  },
-];
-
-const CLOUD_TEXT: Record<CloudState, string> = {
-  disabled: "Локально",
-  signedOut: "Вход не выполнен",
-  syncing: "Загрузка…",
-  ready: "Облако",
-  error: "Облако недоступно",
-};
-
-const CLOUD_COLOR: Record<CloudState, string> = {
-  disabled: "text-muted",
-  signedOut: "text-muted",
-  syncing: "text-accent",
-  ready: "text-ok",
-  error: "text-bad",
-};
+import { CLOUD_COLOR, CLOUD_COPY, CLOUD_TEXT } from "../constants";
+import { LEGAL_META, legalHref } from "../constants";
+import { useHeader } from "../hooks";
+import type { TabId } from "../types";
+import { TABS } from "./Tabs";
 
 type Props = {
   tab: TabId;
@@ -73,14 +11,21 @@ type Props = {
 };
 
 export const Header = ({ tab, onTab }: Props) => {
-  const { cloudState, user, signIn, signOut } = useStore();
-  const [theme, setTheme] = useState<Theme>(currentTheme);
+  const { account, theme } = useHeader();
 
-  const themeLabel =
-    theme === "dark" ? "Включить светлую тему" : "Включить тёмную тему";
-  const canSignIn = cloudState === "signedOut" || cloudState === "error";
-  const signedIn =
-    Boolean(user) && (cloudState === "ready" || cloudState === "syncing");
+  const {
+    cloudState,
+    signedIn,
+    failed,
+    canSignIn,
+    busy,
+    title,
+    who,
+    signIn,
+    signOut,
+    syncNow,
+    deleteAccount,
+  } = account;
 
   return (
     <header className="mb-[18px] flex flex-wrap items-center gap-3 desk:fixed desk:inset-y-0 desk:left-0 desk:z-10 desk:m-0 desk:flex desk:w-[264px] desk:flex-col desk:flex-nowrap desk:items-stretch desk:overflow-y-auto desk:border-r desk:border-line desk:bg-card desk:px-[18px] desk:pt-7 desk:pb-5">
@@ -89,7 +34,7 @@ export const Header = ({ tab, onTab }: Props) => {
           <CatFace width={30} height={30} />
         </span>
         <h1 className="m-0 text-[17px] leading-[1.2] font-extrabold tracking-[-0.02em]">
-          Тренажёр английских слов
+          Тренажёр иностранных слов
         </h1>
       </div>
 
@@ -116,49 +61,106 @@ export const Header = ({ tab, onTab }: Props) => {
         ))}
       </nav>
 
-      <div className="order-3 flex w-full items-center justify-between gap-2.5 desk:order-0 desk:mt-auto desk:flex-col desk:items-stretch desk:rounded-[18px] desk:bg-panel desk:p-3.5">
-        <span
-          className={
-            "inline-flex items-center gap-[7px] text-[13px] font-medium " +
-            CLOUD_COLOR[cloudState]
-          }
-          title={user && user.email ? user.email : ""}
-        >
-          <CloudIcon width={16} height={16} />
-          {CLOUD_TEXT[cloudState]}
-        </span>
+      {/* ================= аккаунт и облако ================= */}
+      <div className="order-3 flex w-full flex-col gap-2.5 desk:order-0 desk:mt-auto desk:rounded-[18px] desk:bg-panel desk:p-3.5">
+        <div className="flex items-center justify-between gap-2.5">
+          <span
+            className={
+              "inline-flex min-w-0 items-center gap-[7px] text-[13px] font-medium " +
+              CLOUD_COLOR[cloudState]
+            }
+            title={title}
+          >
+            <CloudIcon width={16} height={16} />
+            <span className="truncate">{CLOUD_TEXT[cloudState]}</span>
+          </span>
+
+          {signedIn && (
+            <span
+              className="max-w-[130px] truncate text-[13px] text-muted"
+              title={title}
+            >
+              {who}
+            </span>
+          )}
+        </div>
 
         {canSignIn && (
+          <>
+            <button
+              className="inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center rounded-xl border border-transparent bg-accent px-3.5 py-[7px] text-[13px] font-semibold text-accent-contrast transition hover:bg-accent-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
+              type="button"
+              disabled={busy}
+              onClick={signIn}
+            >
+              {CLOUD_COPY.signIn}
+            </button>
+
+            <p className="text-[11px] leading-[1.45] text-muted">
+              {CLOUD_COPY.legalPrefix}{" "}
+              <a
+                className="underline hover:text-accent"
+                href={legalHref("terms")}
+              >
+                {LEGAL_META.terms.short}
+              </a>{" "}
+              {CLOUD_COPY.legalAnd}{" "}
+              <a
+                className="underline hover:text-accent"
+                href={legalHref("privacy")}
+              >
+                {LEGAL_META.privacy.short}
+              </a>
+              .
+            </p>
+          </>
+        )}
+
+        {failed && (
           <button
-            className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-transparent bg-accent px-3.5 py-[7px] text-[13px] font-semibold text-accent-contrast transition hover:bg-accent-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
+            className="inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-card focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
             type="button"
-            onClick={() => void signIn()}
+            disabled={busy}
+            onClick={syncNow}
           >
-            Войти через Google
+            {CLOUD_COPY.retry}
           </button>
         )}
 
         {signedIn && (
-          <button
-            className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
-            type="button"
-            onClick={() => void signOut()}
-          >
-            Выйти
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
+              type="button"
+              disabled={busy}
+              onClick={signOut}
+            >
+              {CLOUD_COPY.signOut}
+            </button>
+
+            <button
+              className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-bad transition hover:border-bad hover:bg-bad-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
+              type="button"
+              title={CLOUD_COPY.deleteTitle}
+              disabled={busy}
+              onClick={deleteAccount}
+            >
+              {CLOUD_COPY.deleteData}
+            </button>
+          </div>
         )}
       </div>
 
       <button
         className="order-2 inline-flex size-11 flex-none cursor-pointer items-center justify-center gap-2.5 rounded-[14px] border border-line bg-card p-0 text-sm font-semibold text-muted transition hover:border-accent hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent desk:order-0 desk:w-full desk:justify-start desk:border-transparent desk:px-3.5"
         type="button"
-        onClick={() => setTheme(toggleTheme())}
-        aria-label={themeLabel}
-        title={themeLabel}
+        onClick={theme.toggle}
+        aria-label={theme.label}
+        title={theme.label}
       >
-        {theme === "dark" ? <Sun /> : <Moon />}
+        {theme.isDark ? <Sun /> : <Moon />}
         <span className="hidden desk:inline">
-          {theme === "dark" ? "Светлая тема" : "Тёмная тема"}
+          {theme.isDark ? "Светлая тема" : "Тёмная тема"}
         </span>
       </button>
     </header>

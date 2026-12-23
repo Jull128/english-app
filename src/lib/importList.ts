@@ -1,147 +1,136 @@
-export const SPACES_DELIM = "<SPACES>";
-export const DASH_DELIM = "<DASH>";
+export type DelimiterValue =
+  | "auto"
+  | "tab"
+  | ";"
+  | "="
+  | ":"
+  | "|"
+  | "—"
+  | "–"
+  | "-"
+  | ","
+  | "spaces";
 
-export type DelimiterOption = { value: string; label: string };
 export type ParsedPair = { en: string; ru: string };
 
-export type ParseResult = {
+export type ParsedList = {
   pairs: ParsedPair[];
   skipped: number;
-  delimiter: string | null;
+  delimiter: DelimiterValue;
   label: string;
 };
 
-export const DELIMITERS: DelimiterOption[] = [
-  { value: "auto", label: "Разделитель: авто" },
-  { value: "\t", label: "Табуляция" },
-  { value: ";", label: "Точка с запятой  ;" },
-  { value: "=", label: "Знак равенства  =" },
-  { value: ":", label: "Двоеточие  :" },
-  { value: "|", label: "Вертикальная черта  |" },
-  { value: "—", label: "Тире  —" },
-  { value: DASH_DELIM, label: "Любое тире  — – -" },
-  { value: "–", label: "Короткое тире  –" },
-  { value: "-", label: "Дефис  -" },
-  { value: ",", label: "Запятая  ," },
-  { value: SPACES_DELIM, label: "Два пробела и больше" },
+export const DELIMITERS: Array<{ value: DelimiterValue; label: string }> = [
+  { value: "auto", label: "Определить автоматически" },
+  { value: "tab", label: "Табуляция" },
+  { value: "—", label: "Тире —" },
+  { value: "–", label: "Короткое тире –" },
+  { value: ";", label: "Точка с запятой ;" },
+  { value: "=", label: "Знак равенства =" },
+  { value: ":", label: "Двоеточие :" },
+  { value: "|", label: "Вертикальная черта |" },
+  { value: "-", label: "Дефис -" },
+  { value: ",", label: "Запятая ," },
+  { value: "spaces", label: "Два и более пробела" },
 ];
 
-export const DELIM_LABEL: Record<string, string> = {
-  "\t": "табуляция",
-  ";": "точка с запятой (;)",
-  "=": "знак равенства (=)",
-  ":": "двоеточие (:)",
-  "|": "вертикальная черта (|)",
-  "—": "тире (—)",
-  "–": "короткое тире (–)",
-  "-": "дефис (-)",
-  ",": "запятая (,)",
-  [DASH_DELIM]: "любое тире",
-  [SPACES_DELIM]: "два пробела и больше",
-};
+/** Порядок важен: при равном счёте побеждает более надёжный разделитель. */
+const AUTO_ORDER: DelimiterValue[] = [
+  "tab",
+  "—",
+  "–",
+  ";",
+  "=",
+  "|",
+  ":",
+  "-",
+  ",",
+  "spaces",
+];
 
-const DASH_SPACED = /\s[\u2012\u2013\u2014\u2015\u2212-]\s/;
-const DASH_TIGHT = /[\u2012\u2013\u2014\u2015\u2212]/;
+const LABELS = new Map(DELIMITERS.map((d) => [d.value, d.label]));
 
-/* запятая — последней: она часто встречается внутри переводов */
-const AUTO_ORDER = ["\t", DASH_DELIM, ";", "=", "|", ":", SPACES_DELIM, ","];
+/* «1. », «2) », «— », «• » в начале строки — нумерация списка, не часть слова */
+const NUMBERING = /^\s*(?:\d{1,4}[.)]|[-–—•*])\s+/;
 
-const NUMBERING = /^\s*\d{1,3}[.)]\s+/;
+const trimPair = (line: string): string => line.replace(/\s+/g, " ").trim();
 
-export function stripNumbering(line: string): string {
-  return line.replace(NUMBERING, "");
+function splitBy(line: string, delim: DelimiterValue): [string, string] | null {
+  const sep =
+    delim === "tab"
+      ? "\t"
+      : delim === "spaces"
+        ? /\s{2,}/
+        : delim === "-"
+          ? /\s+[-–]\s+/
+          : delim;
+
+  const colons = line
+    .split(sep as string | RegExp)
+    .map(trimPair)
+    .filter(Boolean);
+
+  if (colons.length < 2) return null;
+
+  const en = colons[0];
+  const ru = colons.slice(1).join(" ");
+  if (!en || !ru) return null;
+
+  return [en, ru];
 }
 
-function isDashDelim(d: string): boolean {
-  return d === DASH_DELIM || d === "—" || d === "–" || d === "-";
+function prepareLines(text: string): string[] {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(NUMBERING, ""))
+    .map(trimPair)
+    .filter(Boolean);
 }
 
-function splitByDash(line: string): [string, string] | null {
-  let m = DASH_SPACED.exec(line);
-  if (m) return [line.slice(0, m.index), line.slice(m.index + m[0].length)];
+function pickAuto(lines: string[]): DelimiterValue {
+  let best: DelimiterValue = "auto";
+  let bestScore = 0;
 
-  m = DASH_TIGHT.exec(line);
-  if (m) return [line.slice(0, m.index), line.slice(m.index + m[0].length)];
+  for (const delim of AUTO_ORDER) {
+    let score = 0;
+    for (const line of lines) if (splitBy(line, delim)) score += 1;
 
-  return null;
-}
-
-export function splitPair(
-  line: string,
-  delim: string,
-): [string, string] | null {
-  if (delim === SPACES_DELIM) {
-    const m = /\s{2,}/.exec(line);
-    if (!m) return null;
-    return [line.slice(0, m.index), line.slice(m.index + m[0].length)];
-  }
-
-  if (isDashDelim(delim)) return splitByDash(line);
-
-  const idx = line.indexOf(delim);
-  if (idx === -1) return null;
-  return [line.slice(0, idx), line.slice(idx + delim.length)];
-}
-
-export function detectDelimiter(lines: string[]): string | null {
-  let best: string | null = null;
-  let bestCount = 0;
-
-  AUTO_ORDER.forEach((d) => {
-    let count = 0;
-    lines.forEach((line) => {
-      const parts = splitPair(line, d);
-      if (parts && parts[0].trim() && parts[1].trim()) count++;
-    });
-    if (count > bestCount) {
-      bestCount = count;
-      best = d;
+    if (score > bestScore) {
+      bestScore = score;
+      best = delim;
     }
-  });
+  }
 
   return best;
 }
 
-export function parseListText(text: string, delimValue = "auto"): ParseResult {
-  const lines = String(text)
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((l) => l.replace(/^\uFEFF/, ""))
-    .map(stripNumbering)
-    .map((l) => l.trim())
-    .filter(Boolean);
+export function parseListText(
+  text: string,
+  delim: DelimiterValue = "auto",
+): ParsedList {
+  const lines = prepareLines(text);
 
-  const delim = delimValue === "auto" ? detectDelimiter(lines) : delimValue;
+  const resolved = delim === "auto" ? pickAuto(lines) : delim;
+  const label = LABELS.get(resolved) ?? "не определён";
+
+  if (resolved === "auto") {
+    return { pairs: [], skipped: lines.length, delimiter: resolved, label };
+  }
 
   const pairs: ParsedPair[] = [];
   let skipped = 0;
 
-  lines.forEach((line) => {
-    if (!delim) {
-      skipped++;
-      return;
-    }
+  for (const line of lines) {
+    const parts = splitBy(line, resolved);
 
-    const parts = splitPair(line, delim);
     if (!parts) {
-      skipped++;
-      return;
+      skipped += 1;
+      continue;
     }
 
-    const en = parts[0].trim();
-    const ru = parts[1].trim();
-    if (!en || !ru) {
-      skipped++;
-      return;
-    }
+    pairs.push({ en: parts[0], ru: parts[1] });
+  }
 
-    pairs.push({ en, ru });
-  });
-
-  return {
-    pairs,
-    skipped,
-    delimiter: delim,
-    label: delim ? (DELIM_LABEL[delim] ?? delim) : "—",
-  };
+  return { pairs, skipped, delimiter: resolved, label };
 }

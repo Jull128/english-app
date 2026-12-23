@@ -1,239 +1,47 @@
-import {
-  useMemo,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
-import { useStore } from "../store";
-import { folderCounts, folderNames, NO_FOLDER } from "../lib/words";
-import type { Word } from "../lib/words";
-import { DELIMITERS, parseListText } from "../lib/importList";
-import { decodeFile } from "../lib/rtf";
+import { FOLDER_LIST_ID, JSON_ACCEPT, LIST_ACCEPT } from "../constants";
+import { useWordsTab } from "../hooks";
+import { DELIMITERS } from "../lib/importList";
 import { Bow, CatFace, Cross, Pencil } from "../assets";
 
-type Status = { kind: "ok" | "bad"; text: string } | null;
-
 export const WordsTab = () => {
+  const { words, view, selection, editing, form, files, status, emptyText } =
+    useWordsTab();
+
+  const { filter, names, counts, noFolderCount, visible, onFilterChange } =
+    view;
+
   const {
-    words,
-    folders,
-    addWord,
-    addPairs,
-    updateWord,
-    deleteWord,
-    deleteWords,
-    mergeFromImport,
-  } = useStore();
+    selected,
+    count: selectedCount,
+    allChecked,
+    someChecked,
+    toggleOne,
+    toggleAll,
+    clear: clearSelection,
+    remove,
+    removeSelected,
+  } = selection;
 
-  const [en, setEn] = useState("");
-  const [ru, setRu] = useState("");
-  const [folder, setFolder] = useState("");
+  const { editingId, draft, start, cancel, setField, onKeyDown, commit } =
+    editing;
 
-  const [filter, setFilter] = useState("");
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const { en, ru, folder, setEn, setRu, setFolder, onSubmit } = form;
 
-  const [delim, setDelim] = useState("auto");
-  const [importFolder, setImportFolder] = useState("");
-  const [status, setStatus] = useState<Status>(null);
-
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editEn, setEditEn] = useState("");
-  const [editRu, setEditRu] = useState("");
-  const [editFolder, setEditFolder] = useState("");
-
-  const fileRef = useRef<HTMLInputElement>(null);
-  const jsonRef = useRef<HTMLInputElement>(null);
-
-  const names = useMemo(() => folderNames(folders, words), [folders, words]);
-  const counts = useMemo(() => folderCounts(words), [words]);
-  const noFolderCount = useMemo(
-    () => words.filter((w) => !w.folder).length,
-    [words],
-  );
-
-  const visible = useMemo(() => {
-    if (!filter) return words;
-    if (filter === NO_FOLDER) return words.filter((w) => !w.folder);
-    return words.filter((w) => w.folder === filter);
-  }, [words, filter]);
-
-  const visibleIds = useMemo(
-    () => new Set(visible.map((w) => w.id)),
-    [visible],
-  );
-
-  const activeSelected = useMemo(
-    () => Array.from(selected).filter((id) => visibleIds.has(id)),
-    [selected, visibleIds],
-  );
-
-  const allChecked =
-    visible.length > 0 && activeSelected.length === visible.length;
-  const someChecked =
-    activeSelected.length > 0 && activeSelected.length < visible.length;
-
-  /* ---------- добавление ---------- */
-  const onAdd = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!en.trim() || !ru.trim()) return;
-
-    const added = addWord(en, ru, folder);
-    setStatus(added ? null : { kind: "bad", text: "Такая пара уже есть." });
-    setEn("");
-    setRu("");
-  };
-
-  /* ---------- загрузка из файла ---------- */
-  const onPickFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (fileRef.current) fileRef.current.value = "";
-    if (!file) return;
-
-    try {
-      const buf = await file.arrayBuffer();
-      const { text, format } = decodeFile(new Uint8Array(buf), file.name);
-      const parsed = parseListText(text, delim);
-
-      if (parsed.pairs.length === 0) {
-        setStatus({
-          kind: "bad",
-          text:
-            "Не найдено ни одной пары. Формат: " +
-            format +
-            ", разделитель: " +
-            parsed.label +
-            ".",
-        });
-        return;
-      }
-
-      const { added, dupes } = addPairs(parsed.pairs, importFolder);
-
-      setStatus({
-        kind: "ok",
-        text:
-          "Добавлено: " +
-          added +
-          ", дубликатов: " +
-          dupes +
-          ", пропущено строк: " +
-          parsed.skipped +
-          " · формат: " +
-          format +
-          " · разделитель: " +
-          parsed.label,
-      });
-    } catch {
-      setStatus({ kind: "bad", text: "Не удалось прочитать файл." });
-    }
-  };
-
-  /* ---------- экспорт / импорт JSON ---------- */
-  const onExport = () => {
-    const blob = new Blob([JSON.stringify(words, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "english-words.json";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  };
-
-  const onImportJson = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (jsonRef.current) jsonRef.current.value = "";
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const data: unknown = JSON.parse(String(reader.result));
-        if (!Array.isArray(data)) throw new Error("bad");
-        alert("Импортировано слов: " + mergeFromImport(data));
-      } catch {
-        alert(
-          "Не удалось прочитать файл. Нужен JSON, полученный через «Экспорт».",
-        );
-      }
-    };
-    reader.readAsText(file);
-  };
-
-  /* ---------- выделение ---------- */
-  const toggleOne = (id: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const toggleAll = () => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (allChecked) visible.forEach((w) => next.delete(w.id));
-      else visible.forEach((w) => next.add(w.id));
-      return next;
-    });
-  };
-
-  const onDeleteSelected = () => {
-    if (!activeSelected.length) return;
-    if (!confirm("Удалить выбранные слова: " + activeSelected.length + "?"))
-      return;
-    deleteWords(activeSelected);
-    setSelected(new Set());
-  };
-
-  /* ---------- редактирование ---------- */
-  const startEdit = (w: Word) => {
-    setEditingId(w.id);
-    setEditEn(w.en);
-    setEditRu(w.ru);
-    setEditFolder(w.folder);
-  };
-
-  const cancelEdit = () => {
-    setEditingId(null);
-    setEditEn("");
-    setEditRu("");
-    setEditFolder("");
-  };
-
-  const commitEdit = (w: Word) => {
-    const nextEn = editEn.trim();
-    const nextRu = editRu.trim();
-    if (!nextEn || !nextRu) {
-      cancelEdit();
-      return;
-    }
-    updateWord(w.id, { en: nextEn, ru: nextRu, folder: editFolder });
-    cancelEdit();
-  };
-
-  const onRowKey = (e: KeyboardEvent<HTMLInputElement>, w: Word) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      commitEdit(w);
-    }
-    if (e.key === "Escape") cancelEdit();
-  };
-
-  const emptyText =
-    words.length === 0
-      ? "Пока пусто. Добавьте первое слово в форме выше."
-      : "В этой папке пока нет слов.";
+  const {
+    delim,
+    setDelim,
+    importFolder,
+    setImportFolder,
+    onPickFile,
+    onExport,
+    onImportJson,
+    fileRef,
+    jsonRef,
+  } = files;
 
   return (
     <section className="w-full">
-      <datalist id="folder-list">
+      <datalist id={FOLDER_LIST_ID}>
         {names.map((f) => (
           <option key={f} value={f} />
         ))}
@@ -242,7 +50,7 @@ export const WordsTab = () => {
       {/* ---------- добавление слова ---------- */}
       <form
         className="mb-4 flex flex-wrap items-center gap-2.5 rounded-[22px] border border-line bg-card p-[18px] shadow-card desk:p-6"
-        onSubmit={onAdd}
+        onSubmit={onSubmit}
         autoComplete="off"
       >
         <input
@@ -261,7 +69,7 @@ export const WordsTab = () => {
         />
         <input
           className="min-h-[46px] min-w-0 flex-[1_1_180px] rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft max-[520px]:basis-full"
-          list="folder-list"
+          list={FOLDER_LIST_ID}
           value={folder}
           onChange={(e) => setFolder(e.target.value)}
           placeholder="Папка / тема (необязательно)"
@@ -306,7 +114,7 @@ export const WordsTab = () => {
               <input
                 ref={fileRef}
                 type="file"
-                accept=".txt,.rtf,.text,text/plain,application/rtf,text/rtf"
+                accept={LIST_ACCEPT}
                 hidden
                 onChange={(e) => void onPickFile(e)}
               />
@@ -315,7 +123,7 @@ export const WordsTab = () => {
             <select
               className="min-h-[46px] min-w-0 cursor-pointer appearance-none rounded-[14px] border border-line bg-panel bg-no-repeat px-3.5 py-2.5 pr-10 text-base text-ink outline-none transition [background-image:linear-gradient(45deg,transparent_50%,var(--muted)_50%),linear-gradient(135deg,var(--muted)_50%,transparent_50%)] [background-position:calc(100%_-_21px)_50%,calc(100%_-_16px)_50%] [background-size:5px_5px] hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft max-[520px]:flex-1 max-[520px]:basis-full"
               value={delim}
-              onChange={(e) => setDelim(e.target.value)}
+              onChange={(e) => setDelim(e.target.value as typeof delim)}
               aria-label="Разделитель"
             >
               {DELIMITERS.map((d) => (
@@ -327,7 +135,7 @@ export const WordsTab = () => {
 
             <input
               className="min-h-[46px] min-w-0 flex-[1_1_180px] rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft max-[520px]:basis-full"
-              list="folder-list"
+              list={FOLDER_LIST_ID}
               value={importFolder}
               onChange={(e) => setImportFolder(e.target.value)}
               placeholder="Папка для загружаемых слов"
@@ -374,7 +182,7 @@ export const WordsTab = () => {
               <input
                 ref={jsonRef}
                 type="file"
-                accept=".json,application/json"
+                accept={JSON_ACCEPT}
                 hidden
                 onChange={onImportJson}
               />
@@ -386,10 +194,7 @@ export const WordsTab = () => {
           <select
             className="min-h-[46px] w-full min-w-0 cursor-pointer appearance-none rounded-[14px] border border-line bg-panel bg-no-repeat px-3.5 py-2.5 pr-10 text-base text-ink outline-none transition [background-image:linear-gradient(45deg,transparent_50%,var(--muted)_50%),linear-gradient(135deg,var(--muted)_50%,transparent_50%)] [background-position:calc(100%_-_21px)_50%,calc(100%_-_16px)_50%] [background-size:5px_5px] hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft"
             value={filter}
-            onChange={(e) => {
-              setFilter(e.target.value);
-              setSelected(new Set());
-            }}
+            onChange={(e) => onFilterChange(e.target.value)}
             aria-label="Показать слова из папки"
           >
             <option value="">Все папки ({words.length})</option>
@@ -399,7 +204,7 @@ export const WordsTab = () => {
               </option>
             ))}
             {noFolderCount > 0 && (
-              <option value={NO_FOLDER}>Без папки ({noFolderCount})</option>
+              <option value="__none__">Без папки ({noFolderCount})</option>
             )}
           </select>
         </div>
@@ -422,8 +227,8 @@ export const WordsTab = () => {
             <button
               className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
               type="button"
-              disabled={activeSelected.length === 0}
-              onClick={() => setSelected(new Set())}
+              disabled={selectedCount === 0}
+              onClick={clearSelection}
             >
               Снять выделение
             </button>
@@ -431,11 +236,11 @@ export const WordsTab = () => {
             <button
               className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-transparent bg-danger px-3.5 py-[7px] text-[13px] font-semibold text-danger-contrast transition hover:bg-danger-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
               type="button"
-              disabled={activeSelected.length === 0}
-              onClick={onDeleteSelected}
+              disabled={selectedCount === 0}
+              onClick={removeSelected}
             >
               Удалить выбранные
-              {activeSelected.length ? " (" + activeSelected.length + ")" : ""}
+              {selectedCount ? " (" + selectedCount + ")" : ""}
             </button>
           </div>
         )}
@@ -450,37 +255,37 @@ export const WordsTab = () => {
                 >
                   <input
                     className="min-h-[46px] min-w-0 flex-[1_1_160px] rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft"
-                    value={editEn}
-                    onChange={(e) => setEditEn(e.target.value)}
-                    onKeyDown={(e) => onRowKey(e, w)}
+                    value={draft.en}
+                    onChange={(e) => setField("en", e.target.value)}
+                    onKeyDown={(e) => onKeyDown(e, w.id)}
                     autoFocus
                   />
                   <input
                     className="min-h-[46px] min-w-0 flex-[1_1_160px] rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft"
-                    value={editRu}
-                    onChange={(e) => setEditRu(e.target.value)}
-                    onKeyDown={(e) => onRowKey(e, w)}
+                    value={draft.ru}
+                    onChange={(e) => setField("ru", e.target.value)}
+                    onKeyDown={(e) => onKeyDown(e, w.id)}
                   />
                   <input
                     className="min-h-[46px] min-w-0 flex-[1_1_160px] rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft"
-                    list="folder-list"
-                    value={editFolder}
-                    onChange={(e) => setEditFolder(e.target.value)}
-                    onKeyDown={(e) => onRowKey(e, w)}
+                    list={FOLDER_LIST_ID}
+                    value={draft.folder}
+                    onChange={(e) => setField("folder", e.target.value)}
+                    onKeyDown={(e) => onKeyDown(e, w.id)}
                     placeholder="Папка / тема"
                   />
                   <div className="flex gap-2">
                     <button
                       className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-transparent bg-accent px-3.5 py-[7px] text-[13px] font-semibold text-accent-contrast transition hover:bg-accent-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
                       type="button"
-                      onClick={() => commitEdit(w)}
+                      onClick={() => commit(w.id)}
                     >
                       Сохранить
                     </button>
                     <button
                       className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45"
                       type="button"
-                      onClick={cancelEdit}
+                      onClick={cancel}
                     >
                       Отмена
                     </button>
@@ -556,7 +361,7 @@ export const WordsTab = () => {
                       className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition hover:bg-accent-soft hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       type="button"
                       title="Редактировать"
-                      onClick={() => startEdit(w)}
+                      onClick={() => start(w)}
                     >
                       <Pencil width={16} height={16} />
                     </button>
@@ -564,10 +369,7 @@ export const WordsTab = () => {
                       className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition hover:bg-bad-soft hover:text-bad focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       type="button"
                       title="Удалить"
-                      onClick={() => {
-                        if (confirm("Удалить «" + w.en + "»?"))
-                          deleteWord(w.id);
-                      }}
+                      onClick={() => remove(w)}
                     >
                       <Cross width={16} height={16} />
                     </button>

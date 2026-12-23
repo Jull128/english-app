@@ -1,18 +1,47 @@
-import { useState } from "react";
-import { StoreProvider } from "./store";
-import { Header, TabId, WordsTab, TrainTab, FoldersTab } from "./ui";
+import { useEffect, useState } from "react";
+import {
+  Header,
+  WordsTab,
+  TrainTab,
+  FoldersTab,
+  PrivacyPage,
+  TermsPage,
+} from "./ui";
+import { useCloudWordsQuery, useYandexProfileQuery } from "./api";
+import { TabId } from "./types";
 
-export default function App() {
+type Route = "app" | "privacy" | "terms";
+
+const readRoute = (): Route => {
+  const h = window.location.hash.replace(/^#/, "");
+  if (h === "privacy") return "privacy";
+  if (h === "terms") return "terms";
+  return "app";
+};
+
+export const App = () => {
+  useYandexProfileQuery();
+  useCloudWordsQuery();
+  const [route, setRoute] = useState<Route>(readRoute);
   const [tab, setTab] = useState<TabId>("words");
 
+  useEffect(() => {
+    const onHash = () => setRoute(readRoute());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  /* Правовые страницы рендерим вне StoreProvider:
+     им не нужны ни слова, ни обращение к Диску. */
+  if (route === "privacy") return <PrivacyPage />;
+  if (route === "terms") return <TermsPage />;
+
   return (
-    <StoreProvider>
-      <div className="mx-auto flex flex-col md:flex-row max-w-280 justify-center px-3.5 pt-4 pb-[calc(108px+env(safe-area-inset-bottom))] desk:max-w-[calc(1120px+var(--sidebar))] desk:pr-9 desk:pb-[60px] desk:pl-[calc(var(--sidebar)+36px)] desk:pt-8">
-        <Header tab={tab} onTab={setTab} />
-        {tab === "words" && <WordsTab />}
-        {tab === "train" && <TrainTab />}
-        {tab === "folders" && <FoldersTab />}
-      </div>
-    </StoreProvider>
+    <div className="mx-auto flex flex-col md:flex-row max-w-[1120px] justify-center px-3.5 pt-4 pb-[calc(108px+env(safe-area-inset-bottom))] desk:max-w-[calc(1120px+var(--sidebar))] desk:pr-9 desk:pb-[60px] desk:pl-[calc(var(--sidebar)+36px)] desk:pt-8">
+      <Header tab={tab} onTab={setTab} />
+      {tab === "words" && <WordsTab />}
+      {tab === "train" && <TrainTab />}
+      {tab === "folders" && <FoldersTab />}
+    </div>
   );
-}
+};
