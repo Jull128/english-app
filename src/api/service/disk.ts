@@ -11,7 +11,7 @@ import {
   DiskSvcScheme,
 } from "../schema";
 import { ApiError, isRetryable } from "./errors";
-import { api, fileApi, parseLink } from "./http";
+import { api, fileApi, parseLink, toApiError } from "./http";
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -60,29 +60,32 @@ export class DiskSvc {
   /* ---------- чтение файла словаря ---------- */
 
   static async downloadFile(): Promise<DiskSvcScheme.File.Result | null> {
-    let res;
+    let link: DiskSvcScheme.DownloadLink.Result;
 
     try {
-      /* Содержимое отдаётся с того же хоста cloud-api.yandex.net,
-         который поддерживает CORS. Ссылка из /resources/download ведёт
-         на downloader.disk.yandex.ru и в браузере блокируется:
-         preflight из-за Authorization + редирект на *.storage.yandex.net,
-         где заголовок авторизации снимается. */
-      res = await api.get<string>("/resources/content", {
-        params: { path: CLOUD_FILE_PATH },
-        headers: { Accept: "*/*" },
-        responseType: "text",
-        transformResponse: [(data) => data],
-      });
+      link = await DiskSvc.getDownloadLink({ path: CLOUD_FILE_PATH });
     } catch (e) {
-      /* 404 — файла ещё нет, это нормальное первое состояние */
+      /* 404 — файла ещё нет, нормальное первое состояние */
       if (e instanceof ApiError && e.status === 404) return null;
       throw e;
     }
 
+    /* По подписанной ссылке — БЕЗ Authorization и без кастомных заголовков:
+       это «простой» CORS-запрос, предварительный OPTIONS не отправляется.
+       Accept: * — значение CORS-safelisted, preflight не включает. */
+    let res;
+    try {
+      res = await fileApi.get<string>(link.href, {
+        responseType: "text",
+        transformResponse: [(d) => d],
+        headers: { Accept: "*/*" },
+      });
+    } catch (e) {
+      throw toApiError(e);
+    }
+
     const raw =
       typeof res.data === "string" ? res.data : JSON.stringify(res.data ?? "");
-
     if (!raw.trim()) return null;
 
     let parsed: unknown;
@@ -93,9 +96,7 @@ export class DiskSvc {
     }
 
     const check = cloudFileDTOSchema.safeParse(parsed);
-    if (!check.success) {
-      throw new ApiError("Файл на Диске не подходит по схеме", 0);
-    }
+    if (!check.success) throw new ApiError("Файл не подходит по схеме", 0);
 
     return convertToCamelCase(check.data);
   }

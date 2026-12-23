@@ -14,7 +14,7 @@ import { clearToken, getToken, setProfile } from "./token";
 
 /* ---------- ошибка из ответа ---------- */
 
-function toApiError(error: unknown): ApiError {
+export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
 
   if (axios.isAxiosError(error)) {
