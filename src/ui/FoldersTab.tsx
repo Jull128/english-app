@@ -1,13 +1,95 @@
-import { FOLDER_TEXT } from "../constants/copy";
-import { useFolderView } from "../hooks/useFolderView";
+import { FOLDER_TEXT } from "../constants";
+import { useFolderView } from "../hooks";
 import { Bow, CatFace, Cross, Pencil } from "../assets";
 
-export const FoldersTab = () => {
-  const v = useFolderView();
+type Props = {
+  /** переключить вкладку на «Слова»; папка уже запрошена через folderNav */
+  onOpenWords?: () => void;
+};
 
+const BTN =
+  "inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border px-3.5 py-[7px] text-[13px] font-semibold transition focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px";
+
+const BTN_GHOST =
+  BTN +
+  " border-line bg-transparent text-ink hover:border-line-strong hover:bg-panel";
+
+const BTN_PRIMARY =
+  BTN +
+  " border-transparent bg-accent text-accent-contrast hover:bg-accent-hover";
+
+const ICON_BTN =
+  "inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+export const FoldersTab = ({ onOpenWords }: Props) => {
+  const v = useFolderView({ onOpenWords });
+
+  /* ================= внутри папки ================= */
+  if (v.openedFolder) {
+    const name = v.openedFolder;
+
+    return (
+      <section className="w-full">
+        <div className="rounded-[22px] border border-line bg-card p-[18px] shadow-card desk:p-6">
+          <div className="mb-4 flex flex-wrap items-center gap-2.5">
+            <button className={BTN_GHOST} type="button" onClick={v.leaveFolder}>
+              ← {FOLDER_TEXT.backToList}
+            </button>
+
+            <span className="mr-auto flex min-w-0 items-center gap-2.25 text-[19px] font-bold tracking-[-0.02em]">
+              <span className="truncate">{name}</span>
+              <span className="text-sm font-medium text-muted tabular-nums">
+                · {v.folderTotal}
+              </span>
+            </span>
+          </div>
+
+          <input
+            className="mb-3 min-h-[46px] w-full rounded-[14px] border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft"
+            value={v.folderQuery}
+            onChange={(e) => v.setFolderQuery(e.target.value)}
+            placeholder={FOLDER_TEXT.folderSearchPlaceholder}
+            aria-label={FOLDER_TEXT.folderSearchPlaceholder}
+          />
+
+          {v.folderWords.length === 0 ? (
+            <div className="flex flex-col items-center px-4 py-11 text-center">
+              <CatFace
+                className="box-content rounded-[28px] bg-accent-soft p-5 text-accent"
+                width={56}
+                height={56}
+              />
+              <p className="mt-3 max-w-[320px] text-[15px] text-muted">
+                {v.folderTotal === 0
+                  ? FOLDER_TEXT.folderEmpty
+                  : FOLDER_TEXT.folderNoMatch}
+              </p>
+            </div>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+              {v.folderWords.map((w) => (
+                <li
+                  key={w.id}
+                  className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[14px] border border-line px-3.5 py-3 transition hover:border-line-strong hover:bg-panel"
+                >
+                  <span className="min-w-0 flex-[1_1_170px] text-[15px] leading-snug font-bold [overflow-wrap:anywhere]">
+                    {w.en}
+                  </span>
+                  <span className="min-w-0 flex-[1_1_220px] text-sm text-muted [overflow-wrap:anywhere]">
+                    {w.ru}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  /* ================= корень: создание + список ================= */
   return (
     <section className="w-full">
-      {/* ---------- создание папки ---------- */}
       <form
         className="mb-4 flex flex-wrap items-center gap-2.5 rounded-[22px] border border-line bg-card p-[18px] shadow-card desk:p-6"
         onSubmit={v.onCreate}
@@ -42,7 +124,6 @@ export const FoldersTab = () => {
         </p>
       )}
 
-      {/* ---------- список папок ---------- */}
       <div className="mb-4 rounded-[22px] border border-line bg-card p-4.5 shadow-card desk:p-6">
         <div className="mb-4 inline-flex items-center gap-2.25 text-[19px] font-bold tracking-[-0.02em]">
           <Bow className="shrink-0 text-2xl text-accent" />
@@ -69,9 +150,13 @@ export const FoldersTab = () => {
               >
                 <div className="flex min-w-0 items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-[17px] leading-snug font-bold tracking-[-0.01em] [overflow-wrap:anywhere]">
+                    <button
+                      className="cursor-pointer bg-transparent p-0 text-left text-[17px] leading-snug font-bold tracking-[-0.01em] [overflow-wrap:anywhere] hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      type="button"
+                      onClick={() => v.enterFolder(name)}
+                    >
                       {name}
-                    </div>
+                    </button>
                     <div className="text-[13px] text-muted">
                       {FOLDER_TEXT.wordCount(v.wordCount(name))}
                     </div>
@@ -79,7 +164,9 @@ export const FoldersTab = () => {
 
                   <div className="flex shrink-0 gap-0.5">
                     <button
-                      className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition hover:bg-accent-soft hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      className={
+                        ICON_BTN + " hover:bg-accent-soft hover:text-accent"
+                      }
                       type="button"
                       title={FOLDER_TEXT.renameTitle}
                       aria-label={FOLDER_TEXT.renameTitle + ": " + name}
@@ -88,7 +175,7 @@ export const FoldersTab = () => {
                       <Pencil width={16} height={16} />
                     </button>
                     <button
-                      className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted transition hover:bg-bad-soft hover:text-bad focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      className={ICON_BTN + " hover:bg-bad-soft hover:text-bad"}
                       type="button"
                       title={FOLDER_TEXT.deleteTitle}
                       aria-label={FOLDER_TEXT.deleteTitle + ": " + name}
@@ -99,13 +186,22 @@ export const FoldersTab = () => {
                   </div>
                 </div>
 
-                <button
-                  className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px"
-                  type="button"
-                  onClick={() => v.openAssign(name)}
-                >
-                  {FOLDER_TEXT.addWordsTitle}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    className={BTN_PRIMARY + " flex-1"}
+                    type="button"
+                    onClick={() => v.enterFolder(name)}
+                  >
+                    {FOLDER_TEXT.viewWords}
+                  </button>
+                  <button
+                    className={BTN_GHOST + " flex-1"}
+                    type="button"
+                    onClick={() => v.openAssign(name)}
+                  >
+                    {FOLDER_TEXT.addWordsTitle}
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -197,7 +293,7 @@ export const FoldersTab = () => {
                 {FOLDER_TEXT.assignSave}
               </button>
               <button
-                className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-line bg-transparent px-3.5 py-[7px] text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px"
+                className={BTN_GHOST}
                 type="button"
                 onClick={v.closeAssign}
               >

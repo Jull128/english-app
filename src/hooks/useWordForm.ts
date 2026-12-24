@@ -1,21 +1,31 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { WORDS_TEXT } from "../constants";
 import { useWordsStore } from "../store";
 import type { PushStatus } from "./useTabStatus";
 
-export const useWordForm = (push: PushStatus) => {
+export const useWordForm = (push: PushStatus, defaultFolder = "") => {
   const addWord = useWordsStore.use.addWord();
 
   const [en, setEn] = useState("");
   const [ru, setRu] = useState("");
-  const [folder, setFolder] = useState("");
+  const [folder, setFolder] = useState(defaultFolder);
+
+  /* Провалились в другую папку или вышли в корень — подставляем новую.
+     Ручной ввод при этом сбрасывается: иначе слово уедет не туда,
+     куда смотрит пользователь. */
+  useEffect(() => {
+    setFolder(defaultFolder);
+  }, [defaultFolder]);
 
   const onSubmit = useCallback(
     (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      if (!en.trim() || !ru.trim()) return;
 
-      const added = addWord(en, ru, folder);
+      const nextEn = en.trim();
+      const nextRu = ru.trim();
+      if (!nextEn || !nextRu) return;
+
+      const added = addWord(nextEn, nextRu, folder);
       push(added ? null : { kind: "bad", text: WORDS_TEXT.dup });
 
       setEn("");

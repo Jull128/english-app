@@ -1,91 +1,173 @@
-import { useMemo, useState, type FormEvent } from "react";
 import {
-  DELETE_FOLDER_CONFIRM,
-  DELETE_FOLDER_EMPTY_CONFIRM,
-  FOLDER_TEXT,
-  RENAME_PROMPT,
-} from "../constants/copy";
-import { clean, folderCounts, folderNames } from "../lib/words";
-import { useWordsStore } from "../store";
-import { EMPTY_SCOPE_DATA } from "../store/words/state";
-import type { TabStatus } from "../types/ui";
-import type { Word } from "../types/word";
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
+import { FOLDER_TEXT } from "../constants";
+import { folderNames, requestOpenFolder } from "../lib";
+import { useFolders, useWords, useWordsStore } from "../store";
+import { useTabStatus } from "./useTabStatus";
 
-const matches = (w: Word, q: string): boolean =>
-  w.en.toLocaleLowerCase().includes(q) || w.ru.toLocaleLowerCase().includes(q);
+type Options = {
+  /** переключить вкладку на «Слова» — папка уже запрошена через folderNav */
+  onOpenWords?: () => void;
+};
 
-export const useFolderView = () => {
-  const scope = useWordsStore.use.scope();
-  const data = useWordsStore.use.data();
+export const useFolderView = (options: Options = {}) => {
+  const { onOpenWords } = options;
+
+  const words = useWords();
+  const folders = useFolders();
+
+  /* имена действий стора — сверьте со своим useWordsStore */
   const addFolder = useWordsStore.use.addFolder();
   const renameFolder = useWordsStore.use.renameFolder();
   const deleteFolder = useWordsStore.use.deleteFolder();
-  const setWordsFolder = useWordsStore.use.setWordsFolder();
+  const assignToFolder = useWordsStore.use.assignToFolder();
 
-  const { words, folders } = data[scope] ?? EMPTY_SCOPE_DATA;
+  const { status, push } = useTabStatus();
+
+  /* ---------- создание папки ---------- */
+
+  const [newName, setNewName] = useState("");
+
+  const onCreate = useCallback(
+    (e: FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+
+      const name = newName.trim();
+      if (!name) return;
+
+      if (folders.includes(name) || words.some((w) => w.folder === name)) {
+        push({ kind: "bad", text: FOLDER_TEXT.exists });
+        return;
+      }
+
+      addFolder(name);
+      setNewName("");
+      push({ kind: "ok", text: FOLDER_TEXT.created(name) });
+    },
+    [addFolder, folders, newName, push, words],
+  );
 
   /* ---------- список папок ---------- */
 
   const list = useMemo(() => folderNames(folders, words), [folders, words]);
-  const counts = useMemo(() => folderCounts(words), [words]);
+  const isEmpty = list.length === 0;
 
-  /* ---------- создание ---------- */
-
-  const [newName, setNewName] = useState("");
-  const [status, setStatus] = useState<TabStatus>(null);
-
-  const onCreate = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!clean(newName)) {
-      setStatus({ kind: "bad", text: FOLDER_TEXT.createEmpty });
-      return;
+  const counts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const w of words) {
+      if (w.folder) map.set(w.folder, (map.get(w.folder) ?? 0) + 1);
     }
+    return map;
+  }, [words]);
 
-    /* addFolder вернёт false, если папка уже есть */
-    if (!addFolder(newName)) {
-      setStatus({ kind: "bad", text: FOLDER_TEXT.createDupe });
-      return;
-    }
+  const wordCount = useCallback(
+    (name: string) => counts.get(name) ?? 0,
+    [counts],
+  );
 
-    setNewName("");
-    setStatus(null);
-  };
+  const onRename = useCallback(
+    (name: string) => {
+      const next = prompt(FOLDER_TEXT.renamePrompt, name)?.trim();
+      if (!next || next === name) return;
 
-  /* ---------- переименование / удаление ---------- */
+      if (folders.includes(next) || words.some((w) => w.folder === next)) {
+        push({ kind: "bad", text: FOLDER_TEXT.exists });
+        return;
+      }
 
-  const onRename = (name: string) => {
-    const next = prompt(RENAME_PROMPT(name), name);
-    if (next === null) return;
-    renameFolder(name, next);
-  };
+      renameFolder(name, next);
+      push({ kind: "ok", text: FOLDER_TEXT.renamed(name, next) });
+    },
+    [folders, push, renameFolder, words],
+  );
 
-  const onDelete = (name: string) => {
-    const count = counts.get(name) ?? 0;
-    const text = count
-      ? DELETE_FOLDER_CONFIRM(name, count)
-      : DELETE_FOLDER_EMPTY_CONFIRM(name);
+  const onDelete = useCallback(
+    (name: string) => {
+      if (!confirm(FOLDER_TEXT.deleteConfirm(name))) return;
 
-    if (!confirm(text)) return;
-    deleteFolder(name);
+      deleteFolder(name);
+      push({ kind: "ok", text: FOLDER_TEXT.deleted(name) });
+    },
+    [deleteFolder, push],
+  );
 
-    /* если панель была открыта на этой папке — закрываем */
-    if (assignFolder === name) closeAssign();
-  };
+  /* ---------- проваливание в папку ---------- */
 
-  /* ---------- панель назначения ---------- */
+  const [openedFolder, setOpenedFolder] = useState<string | null>(null);
+  const [folderQuery, setFolderQuery] = useState("");
+
+  const enterFolder = useCallback((name: string) => {
+    setOpenedFolder(name);
+    setFolderQuery("");
+  }, []);
+
+  const leaveFolder = useCallback(() => {
+    setOpenedFolder(null);
+    setFolderQuery("");
+  }, []);
+
+  /* папку удалили, пока мы внутри неё */
+  useEffect(() => {
+    if (openedFolder && !list.includes(openedFolder)) setOpenedFolder(null);
+  }, [openedFolder, list]);
+
+  const folderAll = useMemo(
+    () => (openedFolder ? words.filter((w) => w.folder === openedFolder) : []),
+    [words, openedFolder],
+  );
+
+  const folderWords = useMemo(() => {
+    const q = folderQuery.trim().toLocaleLowerCase();
+    if (!q) return folderAll;
+
+    return folderAll.filter(
+      (w) =>
+        w.en.toLocaleLowerCase().includes(q) ||
+        w.ru.toLocaleLowerCase().includes(q),
+    );
+  }, [folderAll, folderQuery]);
+
+  /* открыть ту же папку во вкладке «Слова» */
+  const openInWords = useCallback(
+    (name: string) => {
+      requestOpenFolder(name);
+      onOpenWords?.();
+    },
+    [onOpenWords],
+  );
+
+  /* ---------- панель назначения слов ---------- */
 
   const [assignFolder, setAssignFolder] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
+  const [query, setQuery] = useState("");
+
+  const isAssignOpen = assignFolder !== null;
 
   const visibleWords = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
-    return q ? words.filter((w) => matches(w, q)) : words;
+    if (!q) return words;
+
+    return words.filter(
+      (w) =>
+        w.en.toLocaleLowerCase().includes(q) ||
+        w.ru.toLocaleLowerCase().includes(q),
+    );
   }, [words, query]);
 
+  const visibleIds = useMemo(
+    () => new Set(visibleWords.map((w) => w.id)),
+    [visibleWords],
+  );
+
   const activeChecked = useMemo(
-    () => visibleWords.filter((w) => checked.has(w.id)).map((w) => w.id),
-    [visibleWords, checked],
+    () => Array.from(checked).filter((id) => visibleIds.has(id)),
+    [checked, visibleIds],
   );
 
   const allChecked =
@@ -93,79 +175,98 @@ export const useFolderView = () => {
   const someChecked =
     activeChecked.length > 0 && activeChecked.length < visibleWords.length;
 
-  const openAssign = (name: string) => {
-    setAssignFolder(name);
-    setQuery("");
-    /* в папке отмеченными показываем ровно то, что в ней уже лежит */
-    setChecked(
-      new Set(words.filter((w) => w.folder === name).map((w) => w.id)),
-    );
-  };
+  const openAssign = useCallback(
+    (name: string) => {
+      setAssignFolder(name);
+      setQuery("");
+      /* предвыбираем слова, которые уже лежат в этой папке */
+      setChecked(
+        new Set(words.filter((w) => w.folder === name).map((w) => w.id)),
+      );
+    },
+    [words],
+  );
 
-  const closeAssign = () => {
+  const closeAssign = useCallback(() => {
     setAssignFolder(null);
     setQuery("");
     setChecked(new Set());
-  };
+  }, []);
 
-  const toggle = (id: string) => {
+  const toggle = useCallback((id: string) => {
     setChecked((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-  };
+  }, []);
 
-  const toggleAll = () => {
+  const toggleAll = useCallback(() => {
     setChecked((prev) => {
-      const next = new Set(prev);
-      if (allChecked) visibleWords.forEach((w) => next.delete(w.id));
-      else visibleWords.forEach((w) => next.add(w.id));
-      return next;
+      const all =
+        visibleWords.length > 0 && visibleWords.every((w) => prev.has(w.id));
+      if (all) return new Set<string>();
+
+      return new Set(visibleWords.map((w) => w.id));
     });
-  };
+  }, [visibleWords]);
 
-  const clearChecked = () => setChecked(new Set());
+  const clearChecked = useCallback(() => setChecked(new Set<string>()), []);
 
-  /* Сохранение: отмеченные — назначаем, снятые в этой папке — снимаем */
-  const saveAssign = () => {
-    const name = assignFolder;
-    if (!name) return;
+  /* отмеченные — в папку, снятые — из папки; слова других папок не трогаем */
+  const saveAssign = useCallback(() => {
+    if (!assignFolder) return;
 
-    const toAssign = Array.from(checked);
-    const toUnassign = words
-      .filter((w) => w.folder === name && !checked.has(w.id))
-      .map((w) => w.id);
+    const keep = new Set<string>(activeChecked);
+    for (const w of words) {
+      if (w.folder === assignFolder && !visibleIds.has(w.id)) keep.add(w.id);
+    }
 
-    if (toAssign.length) setWordsFolder(toAssign, name);
-    if (toUnassign.length) setWordsFolder(toUnassign, "");
+    const { added, removed } = assignToFolder(assignFolder, Array.from(keep));
+
+    push({
+      kind: "ok",
+      text: FOLDER_TEXT.assignDone(assignFolder, added, removed),
+    });
 
     closeAssign();
-  };
+  }, [
+    activeChecked,
+    assignFolder,
+    assignToFolder,
+    closeAssign,
+    push,
+    visibleIds,
+    words,
+  ]);
 
   return {
-    /* список */
-    list,
-    counts,
-    wordCount: (name: string) => counts.get(name) ?? 0,
-    isEmpty: list.length === 0,
-
     /* создание */
     newName,
     setNewName,
-    status,
     onCreate,
 
-    /* действия над папкой */
+    /* список */
+    list,
+    isEmpty,
+    wordCount,
     onRename,
     onDelete,
 
-    /* панель */
+    /* проваливание */
+    openedFolder,
+    folderQuery,
+    setFolderQuery,
+    folderWords,
+    folderTotal: folderAll.length,
+    enterFolder,
+    leaveFolder,
+    openInWords,
+
+    /* назначение слов */
+    isAssignOpen,
     assignFolder,
-    isAssignOpen: assignFolder !== null,
-    openAssign,
-    closeAssign,
     query,
     setQuery,
     visibleWords,
@@ -176,6 +277,10 @@ export const useFolderView = () => {
     toggle,
     toggleAll,
     clearChecked,
+    openAssign,
     saveAssign,
+    closeAssign,
+
+    status,
   };
 };

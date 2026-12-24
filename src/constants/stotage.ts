@@ -16,4 +16,5 @@ export const STORAGE_KEYS = {
   theme: "english-trainer.theme.v1",
   speech: "english-trainer.speech.v1",
   foldersView: "english-trainer.folders-view.v1",
+  wordsViewMode: "english-trainer.words-view.v1",
 } as const;

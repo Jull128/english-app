@@ -1,28 +1,45 @@
-import { useCallback, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent } from "react";
 import { EXPORT_FILE_NAME, WORDS_TEXT } from "../constants";
-import { parseListText, type DelimiterValue } from "../lib/importList";
+import {
+  DELIMITERS,
+  parseListText,
+  type DelimiterValue,
+} from "../lib/importList";
 import { decodeFile } from "../lib/rtf";
 import { useWords, useWordsStore } from "../store";
 import type { PushStatus } from "./useTabStatus";
 
-export const useWordFiles = (push: PushStatus) => {
+export const useWordFiles = (push: PushStatus, defaultFolder = "") => {
   const words = useWords();
   const addPairs = useWordsStore.use.addPairs();
   const mergeFromImport = useWordsStore.use.mergeFromImport();
 
   const [delim, setDelim] = useState<DelimiterValue>("auto");
-  const [importFolder, setImportFolder] = useState("");
+  const [importFolder, setImportFolder] = useState(defaultFolder);
 
-  const fileRef = useRef<HTMLInputElement>(null);
-  const jsonRef = useRef<HTMLInputElement>(null);
+  /* e.target.value — просто string; сужаем до DelimiterValue поиском
+     по списку опций. Cast не нужен: если значение чужое, просто игнорируем */
+  const onDelimChange = useCallback((e: ChangeEvent<HTMLSelectElement>) => {
+    const next = DELIMITERS.find((d) => d.value === e.target.value)?.value;
+    if (next) setDelim(next);
+    /* либо: const next = e.target.value as DelimiterValue; setDelim(next); */
+  }, []);
+
+  /* Провалились в другую папку или вышли в корень — подставляем новую.
+     Ручной ввод сбрасывается: иначе слова уедут не туда, куда смотрит
+     пользователь (то же поведение, что в useWordForm). */
+  useEffect(() => {
+    setImportFolder(defaultFolder);
+  }, [defaultFolder]);
 
   /* .txt/.rtf: одна строка — одна пара. Word пишет тире управляющим словом
      \emdash, а кириллицу — байтами windows-1251, поэтому сначала decodeFile,
      потом parseListText; в «авто» выбирается разделитель с лучшим счётом [1]. */
-  const onPickFile = useCallback(
+  const pickFile = useCallback(
     async (e: ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
-      if (fileRef.current) fileRef.current.value = "";
+      /* сбрасываем значение — иначе тот же файл не выбрать повторно */
+      e.target.value = "";
       if (!file) return;
 
       try {
@@ -66,7 +83,7 @@ export const useWordFiles = (push: PushStatus) => {
     [addPairs, delim, importFolder, push],
   );
 
-  const onExport = useCallback(() => {
+  const exportJson = useCallback(() => {
     const blob = new Blob([JSON.stringify(words, null, 2)], {
       type: "application/json",
     });
@@ -83,10 +100,10 @@ export const useWordFiles = (push: PushStatus) => {
 
   /* Импорт JSON из «Экспорта»: результат показываем статусом,
      а не модальным alert — как и импорт из .txt */
-  const onImportJson = useCallback(
+  const importJson = useCallback(
     (e: ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
-      if (jsonRef.current) jsonRef.current.value = "";
+      e.target.value = "";
       if (!file) return;
 
       const reader = new FileReader();
@@ -114,12 +131,11 @@ export const useWordFiles = (push: PushStatus) => {
   return {
     delim,
     setDelim,
+    onDelimChange,
     importFolder,
     setImportFolder,
-    onPickFile,
-    onExport,
-    onImportJson,
-    fileRef,
-    jsonRef,
+    pickFile,
+    exportJson,
+    importJson,
   };
 };

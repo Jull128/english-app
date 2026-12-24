@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { WORDS_TEXT } from "../constants";
+import { NO_FOLDER } from "../lib";
 import { useWords } from "../store";
 import { useTabStatus } from "./useTabStatus";
 import { useWordEditing } from "./useWordEditing";
@@ -15,22 +16,44 @@ export const useWordsTab = () => {
   const view = useWordsView();
   const selection = useWordSelection(view.visible);
   const editing = useWordEditing();
-  const form = useWordForm(push);
-  const files = useWordFiles(push);
 
-  const { setFilter } = view;
-  const clearSelection = selection.clear;
+  /* Новая пара сразу попадает в открытую папку.
+     Для «Без папки» (NO_FOLDER) папку не подставляем — там её и нет. */
+  const formFolder =
+    view.openedFolder && view.openedFolder !== NO_FOLDER
+      ? view.openedFolder
+      : "";
+  const form = useWordForm(push, formFolder);
 
-  /* Смена папки сбрасывает выделение: иначе счётчик «Удалить выбранные»
-     относится к невидимым словам */
-  const onFilterChange = useCallback(
-    (next: string) => {
-      setFilter(next);
+  const files = useWordFiles(push, formFolder);
+
+  const { clear: clearSelection } = selection;
+  const { enter, leave, setQuery, setViewMode } = view;
+
+  /* Выделение сбрасывается при любом движении по словарю:
+     иначе счётчик «Удалить выбранные» относится к невидимым словам */
+  const onEnter = useCallback(
+    (name: string) => {
+      enter(name);
       clearSelection();
     },
-    [clearSelection, setFilter],
+    [enter, clearSelection],
   );
 
+  const onLeave = useCallback(() => {
+    leave();
+    clearSelection();
+  }, [leave, clearSelection]);
+
+  const onQueryChange = useCallback(
+    (next: string) => {
+      setQuery(next);
+      clearSelection();
+    },
+    [setQuery, clearSelection],
+  );
+
+  /* Переключение карточек/списка состав слов не меняет — выделение живое */
   const { commit: commitDraft } = editing;
 
   const commitEdit = useCallback(
@@ -41,21 +64,41 @@ export const useWordsTab = () => {
     [commitDraft, push],
   );
 
-  const emptyText = useMemo(
-    () => (words.length === 0 ? WORDS_TEXT.emptyAll : WORDS_TEXT.emptyFolder),
-    [words.length],
-  );
+  const emptyText = useMemo(() => {
+    if (words.length === 0) return WORDS_TEXT.emptyAll;
+    if (view.query.trim()) return WORDS_TEXT.emptySearch;
+    if (view.isInside) return WORDS_TEXT.emptyFolder;
+    return WORDS_TEXT.emptyAll;
+  }, [words.length, view.query, view.isInside]);
 
   return {
     words,
+
     view: {
-      filter: view.filter,
-      names: view.names,
-      counts: view.counts,
+      /* навигация по папкам */
+      openedFolder: view.openedFolder,
+      isInside: view.isInside,
+      folderLabel: view.folderLabel,
+      folderTiles: view.folderTiles,
       noFolderCount: view.noFolderCount,
+      enter: onEnter,
+      leave: onLeave,
+
+      /* поиск */
+      query: view.query,
+      onQueryChange,
+
+      /* режим показа */
+      viewMode: view.viewMode,
+      setViewMode,
+      modes: view.modes,
+
+      /* данные */
       visible: view.visible,
-      onFilterChange,
+      scopeCount: view.scopeCount,
+      total: view.total,
     },
+
     selection,
     editing: { ...editing, commit: commitEdit },
     form,
