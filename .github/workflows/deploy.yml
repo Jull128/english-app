@@ -54,9 +54,20 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Guard — проверить адрес функции скачивания
+        env:
+          VITE_CLOUD_DOWNLOAD_URL: ${{ vars.VITE_CLOUD_DOWNLOAD_URL }}
+        run: |
+          if [ -z "$VITE_CLOUD_DOWNLOAD_URL" ]; then
+            echo "::error::Не задан VITE_CLOUD_DOWNLOAD_URL."
+            echo "Settings -> Secrets and variables -> Actions -> Variables -> New repository variable"
+            exit 1
+          fi
+
       - name: Build
         env:
           VITE_YANDEX_CLIENT_ID: ${{ env.YANDEX_CLIENT_ID }}
+          VITE_CLOUD_DOWNLOAD_URL: ${{ vars.VITE_CLOUD_DOWNLOAD_URL }}
         run: npm run build
 
       - name: Verify dist содержит Client ID

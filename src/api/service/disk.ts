@@ -100,60 +100,23 @@ export class DiskSvc {
     return convertToCamelCase(check.data);
   }
 
-  /* ---------- скачивание по временной ссылке ---------- */
+  /* ---------- скачивание через прокси ---------- */
 
   private static async fetchHrefText(href: string): Promise<string> {
-    let response: Response;
+    const url = new URL(import.meta.env.VITE_CLOUD_DOWNLOAD_URL);
 
-    try {
-      response = await fetch(href, {
-        method: "GET",
-        credentials: "omit",
-        redirect: "follow",
-        cache: "no-store",
-        headers: {
-          Accept: "*/*",
-        },
-      });
-    } catch (e) {
-      console.error("Yandex Disk download fetch error:", e);
+    url.searchParams.set("url", href);
 
-      throw new ApiError(
-        "Не удалось получить файл с Яндекс.Диска. " +
-          "Возможна блокировка CORS или ошибка сети. " +
-          "Проверь конечный URL и CORS-заголовки сервера.",
-        0,
-      );
-    }
-
-    console.log("Yandex Disk download:", {
-      status: response.status,
-      statusText: response.statusText,
-      url: response.url,
-      redirected: response.redirected,
-      contentType: response.headers.get("content-type"),
+    const response = await fetch(url, {
+      method: "GET",
+      cache: "no-store",
     });
 
     if (!response.ok) {
-      const body = await response.text().catch(() => "");
-
-      console.error("Yandex Disk download response:", {
-        status: response.status,
-        url: response.url,
-        body: body.slice(0, 1000),
-      });
-
-      if (response.status === 401 || response.status === 403) {
-        throw new ApiError(
-          `Яндекс.Диск отказал в скачивании: HTTP ${response.status}. ` +
-            "Временная ссылка недействительна, истекла или доступ запрещён. " +
-            (body ? `Ответ сервера: ${body.slice(0, 300)}` : ""),
-          response.status,
-        );
-      }
+      const body = await response.text();
 
       throw new ApiError(
-        `Ошибка скачивания файла: HTTP ${response.status}`,
+        `Ошибка загрузки облачного файла: ${response.status}. ${body}`,
         response.status,
       );
     }
