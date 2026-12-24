@@ -1,4 +1,4 @@
-import { ConvertKeysToCamelCaseResult } from "./cloud";
+import { type ConvertKeysToCamelCaseResult } from "./cloud";
 
 const toCamel = (key: string): string =>
   key.replace(/_+([a-zA-Z0-9])/g, (_, c: string) => c.toUpperCase());

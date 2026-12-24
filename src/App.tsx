@@ -8,7 +8,7 @@ import {
   TermsPage,
 } from "./ui";
 import { useCloudWordsQuery, useYandexProfileQuery } from "./api";
-import { TabId } from "./types";
+import { type TabId } from "./types";
 
 type Route = "app" | "privacy" | "terms";
 

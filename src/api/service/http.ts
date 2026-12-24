@@ -13,7 +13,6 @@ import {
   diskErrorDTOSchema,
   type CloudLinkDTO,
 } from "../schema";
-
 import { ApiError } from "./errors";
 import { clearToken, getToken, setProfile } from "./token";
 
@@ -82,8 +81,7 @@ api.interceptors.response.use(
 );
 
 /* ---------- fileApi: обращения по href (uploader / downloader) ----------
-   Интерсепторов нет: заголовки ставит сам сервис — на uploader токен
-   не нужен и ломает CORS, на downloader, наоборот, обязателен. */
+   Интерсепторов нет: заголовки ставит сам сервис. */
 
 export const fileApi: AxiosInstance = axios.create({
   timeout: FILE_TIMEOUT_MS,
