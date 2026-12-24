@@ -67,7 +67,7 @@ jobs:
       - name: Build
         env:
           VITE_YANDEX_CLIENT_ID: ${{ env.YANDEX_CLIENT_ID }}
-          VITE_CLOUD_DOWNLOAD_URL: ${{ vars.VITE_CLOUD_DOWNLOAD_URL }}
+          VITE_CLOUD_DOWNLOAD_URL: ${{ env.VITE_CLOUD_DOWNLOAD_URL }}
         run: npm run build
 
       - name: Verify dist содержит Client ID
