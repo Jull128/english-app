@@ -8,8 +8,10 @@ import {
 import { decodeFile } from "../lib/rtf";
 import { useWords, useWordsStore } from "../store";
 import type { PushStatus } from "./useTabStatus";
+import { useSaveCloudMutation } from "~/api";
 
 export const useWordFiles = (push: PushStatus, defaultFolder = "") => {
+  const { mutateAsync: saveWords } = useSaveCloudMutation();
   const words = useWords();
   const addPairs = useWordsStore.use.addPairs();
   const mergeFromImport = useWordsStore.use.mergeFromImport();
@@ -76,6 +78,8 @@ export const useWordFiles = (push: PushStatus, defaultFolder = "") => {
             " · разделитель: " +
             parsed.label,
         });
+
+        saveWords();
       } catch {
         push({ kind: "bad", text: WORDS_TEXT.fileError });
       }

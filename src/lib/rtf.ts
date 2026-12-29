@@ -1,18 +1,5 @@
 export type DecodedFile = { text: string; format: string };
 
-/* ---------- таблица fcharset → кодировка ---------- */
-
-const CHARSET_TO_CP: Record<number, string> = {
-  0: "windows-1252",
-  161: "windows-1253",
-  162: "windows-1254",
-  177: "windows-1255",
-  178: "windows-1256",
-  186: "windows-1257",
-  204: "windows-1251",
-  222: "windows-1250",
-};
-
 /* Управляющие слова — символы. Без \emdash тире исчезает, строка
    склеивается и авто-режим цепляет запятую внутри перевода. */
 const RTF_SYMBOLS: Record<string, string> = {
@@ -24,28 +11,6 @@ const RTF_SYMBOLS: Record<string, string> = {
   ldblquote: "\u201C",
   rdblquote: "\u201D",
 };
-
-/* Группы-назначения: их содержимое не текст документа */
-const SKIP_DESTINATIONS = new Set([
-  "fonttbl",
-  "colortbl",
-  "stylesheet",
-  "info",
-  "generator",
-  "pict",
-  "object",
-  "fldinst",
-  "listtable",
-  "listoverridetable",
-  "rsidtbl",
-  "themedata",
-  "colorschememapping",
-  "latentstyles",
-  "datastore",
-  "xmlnstbl",
-  "mmathPr",
-  "filetbl",
-]);
 
 /* ---------- байты ↔ символы ---------- */
 
@@ -60,193 +25,230 @@ function latin1(bytes: Uint8Array): string {
   return out;
 }
 
-const cpTables = new Map<string, string[]>();
-
-function cpTable(cp: string): string[] {
-  const cached = cpTables.get(cp);
-  if (cached) return cached;
-
-  const table: string[] = new Array<string>(256).fill("");
-
-  try {
-    const dec = new TextDecoder(cp);
-    for (let b = 0; b < 256; b += 1) {
-      table[b] = dec.decode(new Uint8Array([b]));
-    }
-  } catch {
-    /* TextDecoder без legacy-кодировки: хватит диапазона А..я и Ё/ё */
-    for (let b = 0; b < 256; b += 1) {
-      if (b >= 0xc0) table[b] = String.fromCharCode(0x0410 + (b - 0xc0));
-      else if (b === 0xa8) table[b] = "Ё";
-      else if (b === 0xb8) table[b] = "ё";
-      else table[b] = String.fromCharCode(b);
-    }
-  }
-
-  cpTables.set(cp, table);
-  return table;
-}
-
 /* ---------- RTF → текст ---------- */
 
-export function rtfToText(bytes: Uint8Array): string {
-  const src = latin1(bytes);
+/* ---------- вспомогательное ---------- */
 
-  const cpg = /\\ansicpg(\d+)/.exec(src);
-  const defaultCp =
-    cpg && Number(cpg[1]) === 1251 ? "windows-1251" : "windows-1252";
-
-  /* {\f2\fnil\fcharset204 Calibri;} → f2 = windows-1251 */
-  const fonts = new Map<number, string>();
-  const fontRe = /\{\\f(\d+)[^{}]*?\\fcharset(\d+)/g;
-
-  for (let m = fontRe.exec(src); m; m = fontRe.exec(src)) {
-    const cp = CHARSET_TO_CP[Number(m[2])];
-    if (cp) fonts.set(Number(m[1]), cp);
+const toLatin1 = (bytes: Uint8Array): string => {
+  let out = "";
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    out += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
   }
+  return out;
+};
 
-  const stack: Array<{ font: number; skip: boolean }> = [
-    { font: 0, skip: false },
-  ];
-  const top = () => stack[stack.length - 1]!;
+const cpFromHeader = (bytes: Uint8Array): 1251 | 1252 => {
+  const head = toLatin1(bytes.subarray(0, 512));
+  const m = head.match(/\\ansicpg(\d+)/);
+  return m && m[1] === "1252" ? 1252 : 1251;
+};
 
+const decoders = new Map<number, TextDecoder>();
+const decodeByte = (b: number, cp: 1251 | 1252): string => {
+  let d = decoders.get(cp);
+  if (!d) {
+    d = new TextDecoder(cp === 1252 ? "windows-1252" : "windows-1251");
+    decoders.set(cp, d);
+  }
+  return d.decode(Uint8Array.of(b));
+};
+
+/* Группы, текст которых нам не нужен */
+const SKIP_DEST = new Set([
+  "fonttbl",
+  "colortbl",
+  "expandedcolortbl",
+  "stylesheet",
+  "info",
+  "generator",
+  "pict",
+  "object",
+  "listtable",
+  "listoverridetable",
+  "rsidtbl",
+  "revtbl",
+  "themedata",
+  "colorschememapping",
+  "latentstyles",
+  "datastore",
+  "xmlnstbl",
+  "filetbl",
+  "pntext",
+  "fldinst",
+]);
+
+/* ---------- разбор ---------- */
+
+export function rtfToText(bytes: Uint8Array): string {
+  const cp = cpFromHeader(bytes);
+  const src = toLatin1(bytes);
   const out: string[] = [];
 
-  let ucSkip = 1;
-  let skipBytes = 0;
+  const skip: boolean[] = [];
+  const ucStack: number[] = [];
+  let uc = 1;
+
+  const skipping = (): boolean => skip.length > 0 && skip[skip.length - 1];
+
+  /* Не даём \par + \ (пер. строки) наплодить пустых строк */
+  const newline = (): void => {
+    if (out.length > 0 && out[out.length - 1] === "\n") return;
+    out.push("\n");
+  };
+
   let i = 0;
 
   while (i < src.length) {
-    const ch = src[i]!;
+    const ch = src[i];
 
     if (ch === "{") {
-      stack.push({ font: top().font, skip: top().skip });
-      i += 1;
+      skip.push(skipping());
+      ucStack.push(uc);
+      i++;
       continue;
     }
 
     if (ch === "}") {
-      if (stack.length > 1) stack.pop();
-      i += 1;
+      skip.pop();
+      uc = ucStack.pop() ?? 1;
+      i++;
       continue;
     }
 
     if (ch !== "\\") {
-      i += 1;
-
-      if (skipBytes > 0) {
-        skipBytes -= 1;
-        continue;
-      }
-      if (top().skip || ch === "\r" || ch === "\n") continue;
-
-      out.push(ch);
+      /* сырые CR/LF в RTF — форматирование файла, а не текст */
+      if (ch !== "\r" && ch !== "\n" && !skipping()) out.push(ch);
+      i++;
       continue;
     }
 
-    /* ---------- управляющая последовательность ---------- */
+    /* ---------- обратный слэш ---------- */
 
-    const next = src[i + 1];
-    if (next === undefined) break;
+    const nx = src[i + 1];
 
-    /* \\ \{ \} — литеральные символы */
-    if (next === "\\" || next === "{" || next === "}") {
-      i += 2;
-      if (skipBytes > 0) {
-        skipBytes -= 1;
-        continue;
-      }
-      if (!top().skip) out.push(next);
+    /* КЛЮЧЕВОЕ: "\" + перевод строки == \par (так пишет TextEdit/Cocoa) */
+    if (nx === "\r" || nx === "\n") {
+      i++;
+      while (src[i] === "\r" || src[i] === "\n") i++;
+      if (!skipping()) newline();
       continue;
     }
 
-    /* \'xx — байт в кодировке текущего шрифта */
-    if (next === "'") {
-      const byte = parseInt(src.slice(i + 2, i + 4), 16);
-      i += 4;
-
-      if (Number.isNaN(byte)) continue;
-      if (skipBytes > 0) {
-        skipBytes -= 1;
-        continue;
-      }
-      if (top().skip) continue;
-
-      const table = cpTable(fonts.get(top().font) ?? defaultCp);
-      out.push(table[byte] ?? "");
-      continue;
-    }
-
-    /* \* — группа, которую можно пропустить целиком */
-    if (next === "*") {
-      top().skip = true;
+    /* литеральные символы */
+    if (nx === "\\" || nx === "{" || nx === "}") {
+      if (!skipping()) out.push(nx);
       i += 2;
       continue;
     }
 
-    const word = /^\\([a-zA-Z]+)(-?\d+)? ?/.exec(src.slice(i));
+    if (nx === "~") {
+      if (!skipping()) out.push("\u00A0");
+      i += 2;
+      continue;
+    }
 
-    if (word) {
-      const name = word[1]!;
-      const param =
-        word[2] !== undefined && word[2] !== "" ? Number(word[2]) : undefined;
+    if (nx === "_") {
+      if (!skipping()) out.push("-");
+      i += 2;
+      continue;
+    }
 
-      i += word[0].length;
+    if (nx === "-") {
+      i += 2; /* мягкий перенос — не текст */
+      continue;
+    }
 
-      if (SKIP_DESTINATIONS.has(name)) {
-        top().skip = true;
+    /* \'hh — байт в кодировке документа (cp1251 → 0x97 = «—») */
+    if (nx === "'") {
+      const hex = src.slice(i + 2, i + 4);
+      if (/^[0-9a-fA-F]{2}$/.test(hex)) {
+        if (!skipping()) out.push(decodeByte(parseInt(hex, 16), cp));
+        i += 4;
         continue;
       }
-      if (name === "uc" && param !== undefined) {
-        ucSkip = param;
-        continue;
-      }
-      if (name === "f" && param !== undefined) {
-        top().font = param;
-        continue;
-      }
+    }
 
-      if (top().skip) continue;
+    /* \* — группа игнорируется */
+    if (nx === "*") {
+      if (skip.length > 0) skip[skip.length - 1] = true;
+      i += 2;
+      continue;
+    }
 
-      if (name === "par" || name === "line") {
-        out.push("\n");
-        continue;
-      }
-      if (name === "tab") {
-        out.push("\t");
-        continue;
-      }
+    /* управляющее слово */
+    let j = i + 1;
+    while (j < src.length && /[a-zA-Z]/.test(src[j])) j++;
+    const word = src.slice(i + 1, j);
 
-      const symbol = RTF_SYMBOLS[name];
-      if (symbol) {
-        out.push(symbol);
-        continue;
-      }
+    let k = j;
+    while (k < src.length && /[-+0-9]/.test(src[k])) k++;
+    const param = k > j ? Number(src.slice(j, k)) : null;
 
-      /* \uN — Unicode напрямую; следом идёт символ-заглушка, его пропускаем */
-      if (name === "u" && param !== undefined) {
+    /* пробел после слова/числа — разделитель синтаксиса, не текст */
+    let end = k;
+    if (word && src[end] === " ") end++;
+
+    i = end;
+
+    if (SKIP_DEST.has(word)) {
+      if (skip.length > 0) skip[skip.length - 1] = true;
+      continue;
+    }
+
+    if (word === "uc") {
+      uc = param ?? 1;
+      continue;
+    }
+
+    if (word === "u") {
+      if (param !== null && !skipping()) {
         const code = param < 0 ? param + 65536 : param;
         out.push(String.fromCharCode(code));
-        skipBytes = ucSkip;
-        continue;
       }
 
-      /* \fs \lang \pard \sa \sl — форматирование, игнорируем */
+      /* пропускаем uc «дублёров»: обычно \'hh или один символ */
+      for (let n = 0; n < uc; n++) {
+        if (
+          src[i] === "\\" &&
+          src[i + 1] === "'" &&
+          /^[0-9a-fA-F]{2}$/.test(src.slice(i + 2, i + 4))
+        ) {
+          i += 4;
+        } else if (src[i] === "\\" && src[i + 1] === "{") {
+          i += 2;
+        } else {
+          i += 1;
+        }
+      }
       continue;
     }
 
-    /* \- \_ \~ и подобные однобуквенные */
-    if (next === "_" || next === "~") {
-      if (!top().skip) out.push("\u00A0");
+    if (
+      word === "par" ||
+      word === "line" ||
+      word === "sect" ||
+      word === "page"
+    ) {
+      if (!skipping()) newline();
+      continue;
     }
 
-    i += 2;
+    if (word === "tab") {
+      if (!skipping()) out.push("\t");
+      continue;
+    }
+
+    const sym = RTF_SYMBOLS[word];
+    if (sym) {
+      if (!skipping()) out.push(sym);
+      continue;
+    }
+
+    /* остальное — форматирование: pard, fs22, lang1049, f0, slleading20 … */
   }
 
-  return out
-    .join("")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  return out.join("");
 }
 
 /* ---------- .txt: UTF-8 или Windows-1251 ---------- */

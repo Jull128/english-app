@@ -94,6 +94,7 @@ export const useWordsView = () => {
 
   /* слова открытой области — до применения поиска */
   const scopeWords = useMemo(() => {
+    return words;
     if (openedFolder === null) return words;
     if (openedFolder === NO_FOLDER) return words.filter((w) => !w.folder);
     return words.filter((w) => w.folder === openedFolder);

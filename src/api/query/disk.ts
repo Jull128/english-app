@@ -62,7 +62,6 @@ export const useSaveCloudMutation = () => {
       });
     },
     onError: () => {
-      /* 423/429 уже отретраены в сервисе; остались 403/507 — работаем локально */
       setCloudState("error");
     },
     retry: false,
