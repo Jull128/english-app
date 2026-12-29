@@ -1,4 +1,4 @@
-export * from "./disk";
+export * from "./api";
 
 export * from "./stotage";
 

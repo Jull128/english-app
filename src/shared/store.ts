@@ -1,5 +1,5 @@
 import type { StoreApi, UseBoundStore } from "zustand";
-import { hasToken, subscribe } from "../api/service/token";
+import { hasToken, subscribe } from "../api/session/token";
 import type { Procedure } from "./types";
 
 type WithSelectors<S> = S extends { getState: () => infer T }

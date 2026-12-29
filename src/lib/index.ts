@@ -11,3 +11,5 @@ export * from "./rtf";
 export * from "./words";
 
 export * from "./folderNav";
+
+export * from "./async";

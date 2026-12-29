@@ -1,122 +1,81 @@
 import {
   CLOUD_ENABLED,
-  YANDEX_AUTHORIZE_URL,
-  YANDEX_PROFILE_URL,
   STORAGE_KEYS,
+  YANDEX_AUTHORIZE_URL,
 } from "../../constants";
-import { convertToCamelCase } from "../../lib/convertKeys";
 import type { CloudUser } from "../../types/cloud";
-import { yandexProfileDTOSchema, type YandexSvcScheme } from "../schema";
-import { clearToken, getToken, setProfile, setToken } from "./token";
-import { fileApi } from "./http";
-import { ApiError } from "./errors";
+import { ApiError } from "../client";
+import { getYandexProfile } from "../requests";
+import { yandexProfileDTOSchema } from "../schema";
+import { clearToken, hasToken, setProfile, setToken } from "../session";
 
-const DEFAULT_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+export const isAuthAvailable = (): boolean => CLOUD_ENABLED;
 
-export class AuthSvc {
-  static isAvailable(): boolean {
-    return CLOUD_ENABLED;
-  }
+const createOAuthState = (): string =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 
-  /* ---------- возврат после oauth.yandex.ru ----------
-     Вызывать один раз до рендера (в main.tsx). Забирает access_token из
-     хеша, сверяет state, чистит адресную строку. */
-  static consumeRedirect(): void {
-    const hash = window.location.hash;
-    if (!hash.includes("access_token=") && !hash.includes("error=")) return;
+export const buildAuthorizeUrl = (): string => {
+  const state = createOAuthState();
+  sessionStorage.setItem(STORAGE_KEYS.oauthState, state);
 
-    const params = new URLSearchParams(hash.slice(1));
-    const access = params.get("access_token");
-    const error = params.get("error");
-    const state = params.get("state");
-    const expiresIn = Number(params.get("expires_in") ?? "31536000");
+  const url = new URL(YANDEX_AUTHORIZE_URL);
+  url.search = new URLSearchParams({
+    response_type: "token",
+    client_id: import.meta.env.VITE_YANDEX_CLIENT_ID ?? "",
+    redirect_uri: window.location.origin + window.location.pathname,
+    state,
+    force_confirm: "yes",
+  }).toString();
 
-    window.history.replaceState(
-      null,
-      "",
-      window.location.pathname + window.location.search,
-    );
+  return url.toString();
+};
 
-    const expected = sessionStorage.getItem(STORAGE_KEYS.oauthState);
-    sessionStorage.removeItem(STORAGE_KEYS.oauthState);
+/** Вызывать один раз до рендера, в main.tsx. */
+export const consumeAuthRedirect = (): void => {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const accessToken = params.get("access_token");
+  const error = params.get("error");
+  if (!accessToken && !error) return;
 
-    if (error || !access) return;
-    if (expected && state !== expected) return; // не наш ответ
+  window.history.replaceState(
+    null,
+    "",
+    window.location.pathname + window.location.search,
+  );
 
-    setToken(
-      access,
-      (Number.isFinite(expiresIn) ? expiresIn : 31536000) * 1000 ||
-        DEFAULT_TTL_MS,
-    );
-  }
+  const expectedState = sessionStorage.getItem(STORAGE_KEYS.oauthState);
+  sessionStorage.removeItem(STORAGE_KEYS.oauthState);
 
-  static buildAuthorizeUrl(): string {
-    const state = Math.random().toString(36).slice(2);
-    sessionStorage.setItem(STORAGE_KEYS.oauthState, state);
+  if (error || !accessToken) return;
+  if (!expectedState || params.get("state") !== expectedState) return;
 
-    const url = new URL(YANDEX_AUTHORIZE_URL);
-    url.searchParams.set("response_type", "token");
-    url.searchParams.set(
-      "client_id",
-      import.meta.env.VITE_YANDEX_CLIENT_ID ?? "",
-    );
-    url.searchParams.set(
-      "redirect_uri",
-      window.location.origin + window.location.pathname,
-    );
-    url.searchParams.set("state", state);
-    url.searchParams.set("force_confirm", "yes");
+  const expiresIn = Number(params.get("expires_in"));
+  setToken(accessToken, expiresIn > 0 ? expiresIn * 1000 : undefined);
+};
 
-    return url.toString();
-  }
+export const loadUser = async (): Promise<CloudUser | null> => {
+  if (!hasToken()) return null;
 
-  static async getProfile(): Promise<YandexSvcScheme.Profile.Result> {
-    const res = await fileApi.get<YandexSvcScheme.Profile.Response>(
-      YANDEX_PROFILE_URL,
-      {
-        headers: {
-          Accept: "application/json",
-          Authorization: "OAuth " + getToken(),
-        },
-      },
-    );
+  const result = yandexProfileDTOSchema.safeParse(await getYandexProfile());
+  if (!result.success) throw new ApiError("Профиль: некорректный ответ", 0);
 
-    return convertToCamelCase(res.data);
-  }
+  const dto = result.data;
+  const uid = dto.id !== undefined ? String(dto.id) : (dto.login ?? "");
+  if (!uid) throw new ApiError("Профиль: нет id и login", 0);
 
-  static async loadUser(): Promise<CloudUser | null> {
-    if (!getToken()) return null;
+  const user: CloudUser = {
+    uid,
+    email: dto.default_email ?? dto.emails?.[0] ?? "",
+    name: dto.display_name ?? dto.real_name ?? dto.login ?? "",
+  };
 
-    /* сырой DTO, без camelCase: поля нужны как есть */
-    const res = await fileApi.get<YandexSvcScheme.Profile.Response>(
-      YANDEX_PROFILE_URL,
-      {
-        headers: {
-          Accept: "application/json",
-          Authorization: "OAuth " + getToken(),
-        },
-      },
-    );
+  setProfile(user);
+  return user;
+};
 
-    const p = yandexProfileDTOSchema.safeParse(res.data);
-    if (!p.success) throw new ApiError("Профиль: некорректный ответ", 0);
-
-    const d = p.data;
-    const uid = d.id !== undefined ? String(d.id) : (d.login ?? "");
-    if (!uid) throw new ApiError("Профиль: нет id и login", 0);
-
-    const user: CloudUser = {
-      uid,
-      email: d.default_email ?? d.emails?.[0] ?? "",
-      name: d.display_name ?? d.real_name ?? d.login ?? "",
-    };
-
-    setProfile(user);
-    return user;
-  }
-
-  static signOut(): void {
-    clearToken();
-    setProfile(null);
-  }
-}
+export const clearSession = (): void => {
+  clearToken();
+  setProfile(null);
+};
