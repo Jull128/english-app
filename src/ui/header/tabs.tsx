@@ -29,6 +29,15 @@ export const Tabs = ({ tab, onTab }: Props) => (
     </button>
 
     <button
+      className={item(tab === "verbs")}
+      type="button"
+      aria-current={tab === "verbs" ? "page" : undefined}
+      onClick={() => onTab("verbs")}
+    >
+      <span>Глаголы</span>
+    </button>
+
+    <button
       className={item(tab === "folders")}
       type="button"
       aria-current={tab === "folders" ? "page" : undefined}

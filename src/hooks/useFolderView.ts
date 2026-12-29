@@ -8,7 +8,7 @@ import {
 import { FOLDER_TEXT } from "../constants";
 import { folderNames, requestOpenFolder } from "../lib";
 import { useFolders, useWords, useWordsStore } from "../store";
-import { useTabStatus } from "./useTabStatus";
+import { useTabStatus } from "./use-tab-status";
 
 type Options = {
   /** переключить вкладку на «Слова» — папка уже запрошена через folderNav */

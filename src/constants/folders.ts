@@ -53,3 +53,28 @@ export const FOLDER_TEXT = {
   assignDone: (name: string, added: number, removed: number) =>
     "Папка «" + name + "»: добавлено " + added + ", убрано " + removed,
 } as const;
+
+export const CARD =
+  "rounded-3xl border border-line bg-card p-4.5 shadow-card desk:p-6";
+
+export const FIELD =
+  "min-h-11.5 min-w-0 rounded-xl border border-line bg-panel px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent focus:bg-card focus:ring-3 focus:ring-accent-soft";
+
+export const BUTTON =
+  "inline-flex min-h-9.5 cursor-pointer items-center justify-center rounded-xl border px-3.5 py-2 text-sm font-semibold transition focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-default disabled:opacity-45";
+
+export const BUTTON_GHOST =
+  BUTTON +
+  " border-line bg-transparent text-ink hover:border-line-strong hover:bg-panel";
+
+export const BUTTON_PRIMARY =
+  BUTTON +
+  " border-transparent bg-accent text-accent-contrast hover:bg-accent-hover";
+
+export const ICON_BUTTON =
+  "inline-flex size-9 cursor-pointer items-center justify-center rounded-xl text-muted transition focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+export const SECTION_TITLE =
+  "inline-flex items-center gap-2 text-lg font-bold tracking-[-0.02em]";
+
+export const EMPTY_BOX = "flex flex-col items-center px-4 py-11 text-center";

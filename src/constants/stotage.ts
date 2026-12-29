@@ -8,6 +8,7 @@ export const STORAGE_KEYS = {
   /* сторы целиком */
   wordsStore: "english-trainer.words-store.v1",
   cloudStore: "english-trainer.cloud-store.v1",
+  verbsStore: "english-trainer.verbs-store.v1",
 
   /* старые ключи: читаются один раз при первом запуске */
   legacyWords: (scope: string) => "english-trainer.words.v2:" + scope,

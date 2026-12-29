@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import { WORDS_TEXT } from "../constants";
 import { NO_FOLDER } from "../lib";
 import { useWords } from "../store";
-import { useTabStatus } from "./useTabStatus";
+import { useTabStatus } from "./use-tab-status";
 import { useWordEditing } from "./useWordEditing";
 import { useWordFiles } from "./useWordFiles";
 import { useWordForm } from "./useWordForm";

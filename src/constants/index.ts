@@ -13,3 +13,5 @@ export * from "./cloud";
 export * from "./train";
 
 export * from "./folders";
+
+export * from "./irregular-verbs";

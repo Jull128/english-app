@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { WORDS_TEXT } from "../constants";
-import { useWordsStore } from "../store";
-import type { PushStatus } from "./useTabStatus";
+import { useWordsStore, type PushStatus } from "../store";
 
 export const useWordForm = (push: PushStatus, defaultFolder = "") => {
   const addWord = useWordsStore.use.addWord();

@@ -1,9 +1,11 @@
 export * from "./header";
 
-export * from "./FoldersTab";
+export * from "./folders-tab";
 
 export * from "./TrainTab";
 
 export * from "./WordsTab";
 
 export * from "./Legal";
+
+export * from "./irregular-verbs";

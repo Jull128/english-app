@@ -6,8 +6,7 @@ import {
   type DelimiterValue,
 } from "../lib/importList";
 import { decodeFile } from "../lib/rtf";
-import { useWords, useWordsStore } from "../store";
-import type { PushStatus } from "./useTabStatus";
+import { useWords, useWordsStore, type PushStatus } from "../store";
 import { useSaveCloudMutation } from "~/api";
 
 export const useWordFiles = (push: PushStatus, defaultFolder = "") => {

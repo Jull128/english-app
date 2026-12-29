@@ -3,9 +3,10 @@ import {
   Header,
   WordsTab,
   TrainTab,
-  FoldersTab,
+  FoldersPage,
   PrivacyPage,
   TermsPage,
+  VerbsPage,
 } from "./ui";
 import { useCloudWordsQuery, useYandexProfileQuery } from "./api";
 import { type TabId } from "./types";
@@ -41,7 +42,8 @@ export const App = () => {
       <Header tab={tab} onTab={setTab} />
       {tab === "words" && <WordsTab />}
       {tab === "train" && <TrainTab />}
-      {tab === "folders" && <FoldersTab />}
+      {tab === "folders" && <FoldersPage />}
+      {tab === "verbs" && <VerbsPage />}
     </div>
   );
 };
