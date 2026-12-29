@@ -34,7 +34,7 @@ export const useVerbsPage = () => {
 
   const { status, push, clear } = useTabStatus();
 
-  const search = useVerbsSearch(verbs);
+  const search = useVerbsSearch();
   const selection = useVerbsSelection(search.visible);
   const editing = useVerbsEdit(updateVerb);
 

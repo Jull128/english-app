@@ -3,7 +3,6 @@ import type { IrregularVerb, VerbDraft } from "../../types";
 export type AddVerbResult = "ok" | "dupe" | "empty";
 export type BulkAddResult = { added: number; dupes: number };
 
-/** Стейт стора. Ровно одно поле: всё остальное — производные и действия. */
 export type VerbsState = {
   verbs: IrregularVerb[];
 };
@@ -14,6 +13,7 @@ export type VerbsActions = {
   updateVerb: (id: string, draft: VerbDraft) => AddVerbResult;
   removeVerb: (id: string) => void;
   removeVerbs: (ids: string[]) => void;
+  mergeFromCloud: (raw: unknown) => BulkAddResult;
   clearAll: () => void;
 };
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { ConvertKeysToCamelCaseResult } from "../lib";
+import type { ConvertKeysToCamelCaseResult } from "../../lib";
+import type { CloudFileDTO } from "./cloud-file";
 
 export type YandexProfileDTO = {
   id?: string | number;
@@ -40,18 +41,6 @@ export const cloudLinkDTOSchema = z.object({
   method: z.enum(["GET", "PUT"]).optional(),
   templated: z.boolean().optional(),
   operation_id: z.string().optional(),
-});
-
-export type CloudFileDTO = {
-  words?: unknown[];
-  folders?: string[];
-  updated_at?: number;
-};
-
-export const cloudFileDTOSchema = z.object({
-  words: z.array(z.unknown()).default([]),
-  folders: z.array(z.string()).default([]),
-  updated_at: z.number().optional(),
 });
 
 export const diskErrorDTOSchema = z.object({

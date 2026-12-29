@@ -1,6 +1,6 @@
 export * from "./useWordsTab";
 export { useCloudAccount } from "./useCloudAccount";
-export { useHeader } from "./useHeader";
+export { useHeader } from "./use-header";
 export { useTheme } from "./useTheme";
 export * from "./use-tab-status";
 export { useFolderView } from "./useFolderView";

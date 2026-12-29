@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
-import type { IrregularVerb } from "../types";
+import { useVerbsStore } from "~/store";
 
 /** Поиск по всем четырём полям: любой форме и переводу. */
-export const useVerbsSearch = (verbs: IrregularVerb[]) => {
+export const useVerbsSearch = () => {
+  const verbs = useVerbsStore.use.verbs();
   const [query, setQuery] = useState("");
 
   const visible = useMemo(() => {

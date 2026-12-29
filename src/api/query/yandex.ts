@@ -1,18 +1,12 @@
 import { useCallback, useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   YANDEX_QUERY_KEY,
   DISK_QUERY_KEY,
   MANUAL_QUERY_OPTIONS,
 } from "../../constants";
-import { useCloudStore, useWordsStore } from "../../store";
-import {
-  loadUser,
-  loadCloudWords,
-  clearSession,
-  saveCloudWords,
-  deleteCloudWords,
-} from "../service";
+import { useCloudStore } from "../../store";
+import { loadUser, clearSession } from "../service";
 import { getProfile, hasToken } from "../session";
 
 export const useYandexProfileQuery = () => {
@@ -42,34 +36,6 @@ export const useYandexProfileQuery = () => {
   return queryResult;
 };
 
-export const useCloudWordsQuery = () => {
-  const user = useCloudStore.use.user();
-  const setCloudState = useCloudStore.use.setCloudState();
-  const mergeFromCloud = useWordsStore.use.mergeFromCloud();
-
-  const queryResult = useQuery({
-    ...MANUAL_QUERY_OPTIONS,
-    queryKey: [DISK_QUERY_KEY.words, user?.uid],
-    /* Ждём профиль, чтобы слова попали в скоуп пользователя */
-    enabled: Boolean(user) && hasToken(),
-    queryFn: async () => {
-      const file = await loadCloudWords();
-      if (file) mergeFromCloud(file.words ?? [], file.folders ?? []);
-      return file;
-    },
-  });
-
-  const { isLoading, isSuccess, isError } = queryResult;
-
-  useEffect(() => {
-    if (isLoading) setCloudState("syncing");
-    else if (isSuccess) setCloudState("ready");
-    else if (isError) setCloudState("error");
-  }, [isLoading, isSuccess, isError, setCloudState]);
-
-  return queryResult;
-};
-
 export const useSignOut = () => {
   const queryClient = useQueryClient();
   const setUser = useCloudStore.use.setUser();
@@ -81,42 +47,4 @@ export const useSignOut = () => {
     setCloudState("signedOut");
     queryClient.removeQueries({ queryKey: [DISK_QUERY_KEY.words] });
   }, [queryClient, setCloudState, setUser]);
-};
-
-const takeSnapshot = () => {
-  const { data, scope } = useWordsStore.getState();
-  const { words, folders } = data[scope] ?? { words: [], folders: [] };
-
-  return { words, folders, updatedAt: Date.now() };
-};
-
-export const useSaveCloudMutation = () => {
-  const queryClient = useQueryClient();
-  const setCloudState = useCloudStore.use.setCloudState();
-
-  return useMutation({
-    mutationFn: () => saveCloudWords(takeSnapshot()),
-    onMutate: () => setCloudState("syncing"),
-    onSuccess: () => {
-      setCloudState("ready");
-      return queryClient.invalidateQueries({
-        queryKey: [DISK_QUERY_KEY.words],
-      });
-    },
-    onError: () => setCloudState("error"),
-  });
-};
-
-export const useDeleteCloudMutation = () => {
-  const reset = useWordsStore.use.reset();
-  const signOut = useSignOut();
-
-  return useMutation({
-    mutationFn: () => deleteCloudWords(),
-    onSuccess: () => {
-      /* Сначала чистим текущий скоуп: выход переключит его на guest */
-      reset();
-      signOut();
-    },
-  });
 };

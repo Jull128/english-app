@@ -1,8 +1,10 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { useTabStatus } from "./use-tab-status";
 import { useVerbsStore } from "../store";
+import { useSaveCloudMutation } from "~/api";
 
 export const useVerbsForm = () => {
+  const { mutateAsync: saveCloud } = useSaveCloudMutation();
   const addVerb = useVerbsStore.use.addVerb();
   const { push } = useTabStatus();
   const [base, setBase] = useState("");
@@ -27,6 +29,7 @@ export const useVerbsForm = () => {
       }
 
       push({ kind: "ok", text: "Глагол добавлен." });
+      saveCloud();
 
       setBase("");
       setPast("");
