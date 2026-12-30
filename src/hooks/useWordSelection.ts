@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useWordsStore } from "../store";
 import type { Word } from "../types";
+import { useSaveCloudMutation } from "~/api";
 
 export const useWordSelection = (visible: Word[]) => {
-  /* если в сторе действие называется deleteWords / removeWords — поправьте имя */
+  const { mutateAsync: saveCloud } = useSaveCloudMutation();
   const deleteWords = useWordsStore.use.deleteWords();
 
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -17,7 +18,9 @@ export const useWordSelection = (visible: Word[]) => {
      Возвращаем prev, если ничего не изменилось: иначе лишний ререндер */
   useEffect(() => {
     setSelected((prev) => {
-      if (prev.size === 0) return prev;
+      if (prev.size === 0) {
+        return prev;
+      }
 
       const next = new Set<string>();
       for (const id of prev) if (visibleIds.has(id)) next.add(id);
@@ -29,8 +32,11 @@ export const useWordSelection = (visible: Word[]) => {
   const toggleOne = useCallback((id: string) => {
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
       return next;
     });
   }, []);
@@ -45,7 +51,9 @@ export const useWordSelection = (visible: Word[]) => {
     setSelected((prev) => {
       const allChecked =
         visible.length > 0 && visible.every((w) => prev.has(w.id));
-      if (allChecked) return new Set<string>();
+      if (allChecked) {
+        return new Set<string>();
+      }
 
       return new Set(visible.map((w) => w.id));
     });
@@ -55,14 +63,19 @@ export const useWordSelection = (visible: Word[]) => {
 
   const remove = useCallback(
     (ids: string[]) => {
-      if (ids.length === 0) return;
+      if (ids.length === 0) {
+        return;
+      }
 
       deleteWords(ids);
       setSelected((prev) => {
         const next = new Set(prev);
-        for (const id of ids) next.delete(id);
+        for (const id of ids) {
+          next.delete(id);
+        }
         return next;
       });
+      saveCloud();
     },
     [deleteWords],
   );
