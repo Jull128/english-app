@@ -303,6 +303,29 @@ export function decodeText(bytes: Uint8Array): string {
   return scoreDecoded(utf8) >= scoreDecoded(cp1251) ? utf8 : cp1251;
 }
 
+/* ---------- кириллица, прочитанная как Windows-1252 ---------- */
+
+const WORD_RE = /[A-Za-z\u00C0-\u00FF\u00A8\u00B8]+/g;
+const BROKEN_WORD_RE = /^[\u00C0-\u00FF\u00A8\u00B8]+$/;
+
+const toCyrillic = (ch: string): string => {
+  if (ch === "\u00A8") return "Ё";
+  if (ch === "\u00B8") return "ё";
+  /* 0xC0–0xFF в Windows-1251 — это подряд «А»–«я» */
+  return String.fromCharCode(ch.charCodeAt(0) - 0xc0 + 0x0410);
+};
+
+/** «íàñëàæäàòüñÿ» → «наслаждаться». Слова вроде café не меняются. */
+export function repairCyrillic(text: string): string {
+  const words = text.match(WORD_RE) ?? [];
+  const isBroken = words.some((w) => w.length >= 3 && BROKEN_WORD_RE.test(w));
+  if (!isBroken) return text;
+
+  return text.replace(WORD_RE, (word) =>
+    BROKEN_WORD_RE.test(word) ? Array.from(word, toCyrillic).join("") : word,
+  );
+}
+
 /* ---------- точка входа для WordsTab ---------- */
 
 export function decodeFile(bytes: Uint8Array, name: string): DecodedFile {
@@ -310,6 +333,9 @@ export function decodeFile(bytes: Uint8Array, name: string): DecodedFile {
   const isRtf = /\.rtf$/i.test(name) || head.startsWith("{\\rtf");
 
   return isRtf
-    ? { text: rtfToText(bytes), format: "RTF" }
-    : { text: decodeText(bytes), format: "текст (UTF-8 / Windows-1251)" };
+    ? { text: repairCyrillic(rtfToText(bytes)), format: "RTF" }
+    : {
+        text: repairCyrillic(decodeText(bytes)),
+        format: "текст (UTF-8 / Windows-1251)",
+      };
 }
