@@ -1,5 +1,5 @@
-import { useCloudAccount } from "./useCloudAccount";
-import { useTheme } from "./useTheme";
+import { useCloudAccount } from "./use-cloud-account";
+import { useTheme } from "./use-theme";
 
 export const useHeader = () => {
   const account = useCloudAccount();

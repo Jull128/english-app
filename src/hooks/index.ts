@@ -1,11 +1,11 @@
-export * from "./useWordsTab";
-export { useCloudAccount } from "./useCloudAccount";
-export { useHeader } from "./use-header";
-export { useTheme } from "./useTheme";
+export * from "./use-words-tab";
+export * from "./use-cloud-account";
+export * from "./use-header";
+export * from "./use-theme";
 export * from "./use-tab-status";
-export { useFolderView } from "./useFolderView";
-export { useTrainScope } from "./useTrainScope";
-export { useTrainSession } from "./useTrainSession";
+export * from "./use-folder-view";
+export * from "./use-train-scope";
+export * from "./use-train-session";
 export * from "./use-verbs-edit";
 export * from "./use-verbs-form";
 export * from "./use-verbs-import";

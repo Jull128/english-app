@@ -3,11 +3,11 @@ import { WORDS_TEXT } from "../constants";
 import { NO_FOLDER } from "../lib";
 import { useWords } from "../store";
 import { useTabStatus } from "./use-tab-status";
-import { useWordEditing } from "./useWordEditing";
-import { useWordFiles } from "./useWordFiles";
-import { useWordForm } from "./useWordForm";
-import { useWordSelection } from "./useWordSelection";
-import { useWordsView } from "./useWordsView";
+import { useWordEditing } from "./use-word-editing";
+import { useWordFiles } from "./use-word-files";
+import { useWordForm } from "./use-word-form";
+import { useWordSelection } from "./use-word-selection";
+import { useWordsView } from "./use-words-view";
 
 export const useWordsTab = () => {
   const words = useWords();
