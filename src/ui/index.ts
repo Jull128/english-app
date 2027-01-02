@@ -2,10 +2,14 @@ export * from "./header";
 
 export * from "./folders-tab";
 
-export * from "./TrainTab";
+export * from "./train-tab";
 
-export * from "./WordsTab";
+export * from "./words-tab";
 
-export * from "./Legal";
+export * from "./terms-page";
 
 export * from "./irregular-verbs";
+
+export * from "./privacy-page";
+
+export * from "./terms-page";

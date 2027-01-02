@@ -5,7 +5,7 @@ import {
   RETRY_BASE_DELAY_MS,
 } from "../../constants";
 import { createSerialQueue, sleep, withRetry } from "../../lib/async";
-import { convertToCamelCase } from "../../lib/convertKeys";
+import { convertToCamelCase } from "../../lib/convert-keys";
 import { ApiError, isRetryable } from "../client";
 import {
   deleteResource,

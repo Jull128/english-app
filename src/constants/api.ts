@@ -4,7 +4,6 @@ export const YANDEX_DISK_API_URL = "https://cloud-api.yandex.net/v1/disk";
 export const YANDEX_AUTHORIZE_URL = "https://oauth.yandex.ru/authorize";
 export const YANDEX_PROFILE_URL = "https://login.yandex.ru/info?format=json";
 
-export const CLOUD_API_URL = "https://cloud-api.yandex.net/v1/disk";
 /** Файл словаря в папке приложения. Право: cloud_api:disk.app_folder. */
 export const CLOUD_FILE_PATH = "app:/english-trainer.json";
 

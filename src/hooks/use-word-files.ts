@@ -4,7 +4,7 @@ import {
   DELIMITERS,
   parseListText,
   type DelimiterValue,
-} from "../lib/importList";
+} from "../lib/import-list";
 import { decodeFile } from "../lib/rtf";
 import { useWords, useWordsStore, type PushStatus } from "../store";
 import { useSaveCloudMutation } from "~/api";

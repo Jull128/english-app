@@ -2,14 +2,14 @@ export * from "./cloud";
 
 export * from "./legal";
 
-export * from "./convertKeys";
+export * from "./convert-keys";
 
-export * from "./importList";
+export * from "./import-list";
 
 export * from "./rtf";
 
 export * from "./words";
 
-export * from "./folderNav";
+export * from "./folder-nav";
 
 export * from "./async";

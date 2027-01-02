@@ -2,7 +2,7 @@ import { type ChangeEvent, type FormEvent, useMemo } from "react";
 import { DELIMITERS } from "../lib";
 import { WORDS_TEXT } from "../constants";
 import { useWordsTab } from "../hooks";
-import { WordsCollection, type WordEditState } from "./WordsCollection";
+import { WordsCollection, type WordEditState } from "./words-collection";
 import { Bow } from "../assets";
 
 export const WordsTab = () => {
